@@ -135,7 +135,8 @@ export default function App() {
         { name: 'cycles', query: 'eg4_bmscyclecnt' },
         { name: 'cell_delta', query: '(eg4_bmsmaxcellvolt - eg4_bmsmincellvolt) * 1000' },
         { name: 'inv_temp', query: 'eg4_tinner' },
-        { name: 'min_cell_temp', query: 'eg4_bmsmincelltemp' }
+        { name: 'min_cell_temp', query: 'eg4_bmsmincelltemp' },
+        { name: 'today_energy', query: 'eg4_epv1day + eg4_epv2day' }
       ];
 
       const historyResults = await Promise.all(
@@ -210,6 +211,7 @@ export default function App() {
 
   const colorMap: Record<string, string> = {
     'text-yellow-400': '#facc15',
+    'text-yellow-500': '#eab308',
     'text-emerald-400': '#34d399',
     'text-blue-400': '#60a5fa',
     'text-purple-400': '#c084fc',
@@ -236,6 +238,17 @@ export default function App() {
       color: 'text-yellow-400',
       bg: 'bg-yellow-400/10',
       historyKey: 'pv_power'
+    },
+    { 
+      label: 'Today', 
+      value: (currentValues['eg4_epv1day'] !== undefined || currentValues['eg4_epv2day'] !== undefined) 
+        ? `${((currentValues['eg4_epv1day'] || 0) + (currentValues['eg4_epv2day'] || 0)).toFixed(1)}kWh` 
+        : '--kWh', 
+      icon: Sun, 
+      color: 'text-yellow-500',
+      bg: 'bg-yellow-500/10',
+      historyKey: 'today_energy',
+      subLabel: 'Energy'
     },
     { 
       label: 'Battery SOC', 
