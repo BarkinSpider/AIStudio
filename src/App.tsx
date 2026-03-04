@@ -223,6 +223,14 @@ export default function App() {
 
   const stats = [
     { 
+      label: 'Battery SOC', 
+      value: getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc']) !== undefined ? `${getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc'])?.toFixed(1)}%` : '--%', 
+      icon: Battery, 
+      color: 'text-emerald-400',
+      bg: 'bg-emerald-400/10',
+      historyKey: 'soc'
+    },
+    { 
       label: 'Battery Flow', 
       value: batteryFlow.value > 0 ? formatWatts(batteryFlow.value) : 'IDLE', 
       icon: batteryFlow.icon, 
@@ -249,14 +257,6 @@ export default function App() {
       bg: 'bg-yellow-500/10',
       historyKey: 'today_energy',
       subLabel: 'Energy'
-    },
-    { 
-      label: 'Battery SOC', 
-      value: getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc']) !== undefined ? `${getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc'])?.toFixed(1)}%` : '--%', 
-      icon: Battery, 
-      color: 'text-emerald-400',
-      bg: 'bg-emerald-400/10',
-      historyKey: 'soc'
     },
     { 
       label: 'Load Power', 
