@@ -502,10 +502,14 @@ export default function App() {
         {/* Header */}
         <header className="mb-6 glass rounded-3xl px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-5">
-            <div className="relative h-14 w-14 shrink-0">
-              <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-amber-400/30 via-emerald-400/20 to-sky-500/30 border border-white/15 backdrop-blur-xl" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Sun size={26} className="text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.6)]" />
+            <div className="cube-container hidden sm:block shrink-0">
+              <div className="cube">
+                <div className="cube-face face-front text-amber-300"><Sun size={26} /></div>
+                <div className="cube-face face-back text-emerald-400"><Battery size={26} /></div>
+                <div className="cube-face face-right text-sky-400"><Zap size={26} /></div>
+                <div className="cube-face face-left text-purple-400"><Activity size={26} /></div>
+                <div className="cube-face face-top text-orange-400"><RefreshCw size={26} /></div>
+                <div className="cube-face face-bottom text-cyan-400"><Gauge size={26} /></div>
               </div>
             </div>
             <div>

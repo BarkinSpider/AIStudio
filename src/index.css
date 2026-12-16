@@ -42,6 +42,43 @@ body {
   animation: flowDash 1.1s linear infinite;
 }
 
+/* Spinning logo cube (header) */
+@keyframes rotateCube {
+  0% { transform: rotateX(0deg) rotateY(0deg); }
+  100% { transform: rotateX(360deg) rotateY(360deg); }
+}
+
+.cube-container {
+  perspective: 1000px;
+}
+
+.cube {
+  width: 52px;
+  height: 52px;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: rotateCube 12s infinite linear;
+}
+
+.cube-face {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  backdrop-filter: blur(2px);
+}
+
+.face-front  { transform: translateZ(26px); }
+.face-back   { transform: rotateY(180deg) translateZ(26px); }
+.face-right  { transform: rotateY(90deg) translateZ(26px); }
+.face-left   { transform: rotateY(-90deg) translateZ(26px); }
+.face-top    { transform: rotateX(90deg) translateZ(26px); }
+.face-bottom { transform: rotateX(-90deg) translateZ(26px); }
+
 /* Subtle scrollbar for the dark theme */
 ::-webkit-scrollbar {
   width: 8px;
