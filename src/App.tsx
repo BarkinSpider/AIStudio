@@ -198,6 +198,30 @@ export default function App() {
       : time;
   };
 
+  // Group raw eg4_* metrics into category columns
+  const categorize = (name: string): string => {
+    const n = name.replace(/^eg4_/, '');
+    if (/temp|^t/.test(n)) return 'Temperature';
+    if (/curr/.test(n)) return 'Current';
+    if (/volt|^v/.test(n)) return 'Voltage';
+    if (/^e/.test(n)) return 'Energy';
+    if (/^p|pps|peps|seps|feps/.test(n)) return 'Power';
+    if (/soc|status|event|cycle|fault|success|state|^fac$|^qac$|warning/.test(n)) return 'Status';
+    return 'Other';
+  };
+
+  const groupedMetrics = useMemo(() => {
+    const groups: Record<string, [string, number][]> = {};
+    Object.entries(currentValues).sort().forEach(([name, val]: [string, number]) => {
+      const cat = categorize(name);
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push([name, val]);
+    });
+    const order = ['Power', 'Energy', 'Voltage', 'Current', 'Temperature', 'Status', 'Other'];
+    return order.filter(c => groups[c]).map(c => ({ category: c, items: groups[c] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentValues]);
+
   // Key stats mapping - trying to be flexible with naming
   const getVal = (keys: string[]) => {
     for (const key of keys) {
@@ -611,39 +635,32 @@ export default function App() {
           </div>
         </div>
 
-        {/* Raw telemetry table */}
-        <div className="glass rounded-3xl overflow-hidden mb-6">
-          <div className="px-6 py-5 border-b border-white/8 flex items-center justify-between">
+        {/* Raw telemetry — grouped into category columns */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-3 px-1">
             <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2">
               <Terminal size={16} className="text-emerald-300" />
               Raw Telemetry
             </h2>
             <span className="text-[10px] text-slate-500 uppercase tracking-widest">{Object.keys(currentValues).length} Parameters Active</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="bg-white/[0.04] text-slate-400 uppercase tracking-widest">
-                  <th className="px-6 py-3 font-bold">Metric Name</th>
-                  <th className="px-6 py-3 font-bold text-right">Value</th>
-                  <th className="px-6 py-3 font-bold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {Object.entries(currentValues).sort().map(([name, val]) => (
-                  <tr key={name} className="hover:bg-white/[0.03] transition-colors">
-                    <td className="px-6 py-3.5 font-mono text-slate-400">{name}</td>
-                    <td className="px-6 py-3.5 text-right font-bold tabular-nums">{val.toLocaleString()}</td>
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-                        <span className="text-[10px] uppercase text-slate-500">Nominal</span>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {groupedMetrics.map(({ category, items }) => (
+              <div key={category} className="glass rounded-2xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between bg-white/[0.03]">
+                  <span className="text-[11px] uppercase tracking-[0.2em] font-bold text-slate-300">{category}</span>
+                  <span className="text-[9px] text-slate-500 tabular-nums">{items.length}</span>
+                </div>
+                <div className="divide-y divide-white/5">
+                  {items.map(([name, val]) => (
+                    <div key={name} className="px-4 py-2 flex items-center justify-between gap-2 hover:bg-white/[0.03] transition-colors">
+                      <span className="font-mono text-[11px] text-slate-400 truncate">{name.replace(/^eg4_/, '')}</span>
+                      <span className="text-[11px] font-bold tabular-nums whitespace-nowrap">{val.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
