@@ -40,6 +40,12 @@ curl -L -o solar-dashboard-vX.Y.Z.zip https://github.com/BarkinSpider/ChateauSol
 unzip -o solar-dashboard-vX.Y.Z.zip -d /home/joe/OpenClaw/workspace/HTML/SolarSite-v0.4/Lake
 ```
 
+## Runtime requirements (web server)
+
+**None — no npm, no Node.js, no build step on the server.** The release zip is a fully pre-built static bundle: Vite has already compiled and bundled all the React/TypeScript code into `assets/index-*.js` and `assets/index-*.css`. The web server only needs to serve static files — nginx, Apache, Caddy, or even `python3 -m http.server` will do.
+
+npm/Node are only needed on the **dev machine**, for `npm run dev` (local dev server with the Express proxy) and `npm run build` (producing the `dist/` bundle that goes into the release zip). The dev server (`server.ts`) is not part of the release.
+
 ## Notes
 
 - The built app calls Prometheus directly from the browser — no backend required on the web server.
