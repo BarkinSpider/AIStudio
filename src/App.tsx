@@ -15,6 +15,30 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// API access layer.
+// Dev mode: relative paths go through the Express proxy (server.ts).
+// Static build (no backend): bake in the Prometheus URL at build time, e.g.
+//   VITE_API_BASE=http://oracle.inetd.com:9090 npx vite build
+const API_BASE: string = (import.meta.env.VITE_API_BASE as string) || '';
+
+const PROM_PATHS: Record<string, string> = {
+  '/api/metrics': '/api/v1/label/__name__/values',
+  '/api/query': '/api/v1/query',
+  '/api/query_range': '/api/v1/query_range',
+};
+
+function apiGet(path: string, params: Record<string, string | number> = {}) {
+  if (!API_BASE) return axios.get(path, { params });
+  const p: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) {
+    p[k === 'match' ? 'match[]' : k] = String(v);
+  }
+  if (path === '/api/metrics' && p['match[]'] === undefined) {
+    p['match[]'] = '{__name__=~"eg4.*"}';
+  }
+  return axios.get(`${API_BASE}${PROM_PATHS[path]}`, { params: p });
+}
+
 // Energy-flow diagram building blocks
 function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, details }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
@@ -82,7 +106,7 @@ export default function App() {
   useEffect(() => {
     const fetchMetricNames = async () => {
       try {
-        const res = await axios.get('/api/metrics');
+        const res = await apiGet('/api/metrics');
         if (res.data.status === 'success') {
           setMetrics(res.data.data);
         }
@@ -102,7 +126,7 @@ export default function App() {
 
   const fetchAllMetrics = async () => {
     try {
-      const res = await axios.get('/api/metrics', { params: { match: '{__name__=~".*"}' } });
+      const res = await apiGet('/api/metrics', { match: '{__name__=~".*"}' });
       if (res.data.status === 'success') {
         setAllMetrics(res.data.data);
         setShowAllMetrics(true);
@@ -117,7 +141,7 @@ export default function App() {
 
   const runManualQuery = async () => {
     try {
-      const res = await axios.get('/api/query', { params: { query: manualQuery } });
+      const res = await apiGet('/api/query', { query: manualQuery });
       setManualResult(res.data);
     } catch (err: any) {
       setManualResult({ error: err.message, data: err.response?.data });
@@ -129,15 +153,13 @@ export default function App() {
     setLoading(true);
     try {
       // 0. Test basic connectivity
-      const testRes = await axios.get('/api/query', { params: { query: '1+1' } });
+      const testRes = await apiGet('/api/query', { query: '1+1' });
       if (testRes.data.status !== 'success') {
         throw new Error(`Prometheus basic test failed: ${JSON.stringify(testRes.data)}`);
       }
 
       // 1. Fetch current values for all eg4 metrics
-      const currentRes = await axios.get('/api/query', {
-        params: { query: '{__name__=~"eg4.*"}' }
-      });
+      const currentRes = await apiGet('/api/query', { query: '{__name__=~"eg4.*"}' });
 
       setLastRawResponse(currentRes.data);
 
@@ -184,9 +206,7 @@ export default function App() {
 
       const historyResults = await Promise.all(
         historyQueries.map(q =>
-          axios.get('/api/query_range', {
-            params: { query: q.query, start, end: now, step }
-          })
+          apiGet('/api/query_range', { query: q.query, start, end: now, step })
         )
       );
 
