@@ -677,7 +677,9 @@ export default function App() {
               <FlowArrow
                 color={pCharge > 10 ? '#34d399' : pDischarge > 10 ? '#fb7185' : '#64748b'}
                 animated={pCharge > 10 || pDischarge > 10}
-                reversed={pDischarge > 10 && pCharge <= 10}
+                // Charging: power flows EG4 -> battery (arrow points left).
+                // Discharging: battery -> EG4 (arrow points right, default).
+                reversed={pCharge > 10 && pDischarge <= 10}
                 label={pCharge > 10 ? formatWatts(pCharge) : pDischarge > 10 ? formatWatts(pDischarge) : 'IDLE'}
               />
             </div>
