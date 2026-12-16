@@ -131,7 +131,7 @@ export default function App() {
       const historyQueries = [
         { name: 'pv_power', query: 'eg4_ppv1 + eg4_ppv2' },
         { name: 'battery_power', query: 'eg4_pcharge - eg4_pdischarge' },
-        { name: 'load_power', query: 'eg4_seps' },
+        { name: 'load_power', query: 'eg4_peps' },
         { name: 'soc', query: 'eg4_soc' },
         { name: 'battery_voltage', query: 'eg4_vbat' },
         { name: 'cycles', query: 'eg4_bmscyclecnt' },
@@ -217,7 +217,7 @@ export default function App() {
       feps: 'EPS output frequency (Hz)',
       pcharge: 'Power charging the battery (W)',
       pdischarge: 'Power discharging from the battery (W)',
-      peps: 'EPS (backup) port output power (W)',
+      peps: 'Load power delivered by the inverter (W)',
       pinv: 'Inverter output power (W)',
       ppv: 'Total PV input power (W)',
       ppv1: 'PV string 1 input power (W)',
@@ -372,7 +372,7 @@ export default function App() {
     },
     {
       label: 'Load Power',
-      value: formatWatts(getVal(['eg4_seps', 'eg4_load_power_watts', 'eg4_load_watts'])),
+      value: formatWatts(getVal(['eg4_peps', 'eg4_load_power_watts', 'eg4_load_watts'])),
       icon: Zap,
       accent: 'sky',
       historyKey: 'load_power'
