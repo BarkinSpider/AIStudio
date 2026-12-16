@@ -210,6 +210,102 @@ export default function App() {
     return 'Other';
   };
 
+  // Human-readable explanations for eg4_* metrics (EG4/Growatt protocol conventions)
+  const metricInfo = (short: string): string => {
+    const exact: Record<string, string> = {
+      // Power
+      feps: 'EPS output frequency (Hz)',
+      pcharge: 'Power charging the battery (W)',
+      pdischarge: 'Power discharging from the battery (W)',
+      peps: 'EPS (backup) port output power (W)',
+      pinv: 'Inverter output power (W)',
+      ppv: 'Total PV input power (W)',
+      ppv1: 'PV string 1 input power (W)',
+      ppv2: 'PV string 2 input power (W)',
+      ppv3: 'PV string 3 input power (W)',
+      prec: 'AC input (grid/generator) power (W)',
+      ptogrid: 'Power exported to the grid (W)',
+      ptouser: 'Power consumed by home loads (W)',
+      seps: 'Total backup (EPS) output power (W)',
+      // Energy (all = lifetime total, day = today)
+      echgall: 'Total energy charged into the battery (kWh)',
+      echgday: 'Energy charged into the battery today (kWh)',
+      edischgall: 'Total energy discharged from the battery (kWh)',
+      edischgday: 'Energy discharged from the battery today (kWh)',
+      eepsall: 'Total energy delivered to backup loads (kWh)',
+      eepsday: 'Energy delivered to backup loads today (kWh)',
+      einvall: 'Total energy produced by the inverter (kWh)',
+      einvday: 'Energy produced by the inverter today (kWh)',
+      epv1all: 'Total energy from PV string 1 (kWh)',
+      epv1day: 'Energy from PV string 1 today (kWh)',
+      epv2all: 'Total energy from PV string 2 (kWh)',
+      epv2day: 'Energy from PV string 2 today (kWh)',
+      epv3all: 'Total energy from PV string 3 (kWh)',
+      epv3day: 'Energy from PV string 3 today (kWh)',
+      epvall: 'Total PV energy generated (kWh)',
+      epvday: 'PV energy generated today (kWh)',
+      erecall: 'Total energy drawn from AC input/grid (kWh)',
+      erecday: 'Energy drawn from AC input/grid today (kWh)',
+      etogridall: 'Total energy exported to the grid (kWh)',
+      etogridday: 'Energy exported to the grid today (kWh)',
+      etouserall: 'Total energy consumed by home loads (kWh)',
+      etouserday: 'Energy consumed by home loads today (kWh)',
+      // Voltage
+      battinternalvolt: 'Battery internal voltage (V)',
+      bmsmaxcellvolt: 'Highest individual cell voltage (V)',
+      bmsmincellvolt: 'Lowest individual cell voltage (V)',
+      chargevoltref: 'Charge voltage setpoint/reference (V)',
+      dischgcutvolt: 'Discharge cutoff voltage (V)',
+      invbatvoltsample: 'Inverter battery voltage sample (V)',
+      vacr: 'AC-side voltage, phase R (raw register)',
+      vacs: 'AC-side voltage, phase S (raw register)',
+      vact: 'AC-side voltage, phase T (raw register)',
+      vbat: 'Battery voltage (V)',
+      vbus1: 'DC bus 1 voltage (V)',
+      vbus2: 'DC bus 2 voltage (V)',
+      vepsr: 'EPS output voltage, phase R (raw register)',
+      vepss: 'EPS output voltage, phase S (raw register)',
+      vepst: 'EPS output voltage, phase T (raw register)',
+      vpv1: 'PV string 1 voltage (V)',
+      vpv2: 'PV string 2 voltage (V)',
+      vpv3: 'PV string 3 voltage (V)',
+      // Current
+      bmsbatcurrent: 'Battery current (A; negative = discharging)',
+      maxchgcurr: 'Maximum charge current limit (A)',
+      maxdischgcurr: 'Maximum discharge current limit (A)',
+      // Temperature
+      bmsmaxcelltemp: 'Highest individual cell temperature (°C)',
+      bmsmincelltemp: 'Lowest individual cell temperature (°C)',
+      tbat: 'Battery temperature (°C)',
+      tinner: 'Inverter internal temperature (°C)',
+      tradiator1: 'Heatsink / temp sensor 1 (°C)',
+      tradiator2: 'Heatsink / temp sensor 2 (°C)',
+      tradiator3: 'Heatsink / temp sensor 3 (°C)',
+      // Status
+      bmscyclecnt: 'Battery cycle count',
+      bmsfwupdatestate: 'BMS firmware update state',
+      fac: 'Raw status register (fac)',
+      faultcode: 'Fault code (0 = no fault)',
+      internalfault: 'Internal fault flag (0 = none)',
+      qac: 'Raw AC status register (qac)',
+      soc: 'State of charge (%)',
+      soctext: 'State of charge, text form (%)',
+      status: 'Inverter operating status code',
+      scrape_success: 'Prometheus scrape health (1 = OK)',
+      warningcode: 'Warning code (0 = no warning)',
+    };
+    if (exact[short]) return exact[short];
+    const batstatus = short.match(/^batstatus(\d+|inv)$/);
+    if (batstatus) {
+      return batstatus[1] === 'inv'
+        ? 'Raw BMS inverter status register (bit flags)'
+        : `Raw BMS status register ${batstatus[1]} (bit flags)`;
+    }
+    const bmsevent = short.match(/^bmsevent(\d+)$/);
+    if (bmsevent) return `Raw BMS event register ${bmsevent[1]} (bit flags)`;
+    return '';
+  };
+
   const groupedMetrics = useMemo(() => {
     const groups: Record<string, [string, number][]> = {};
     Object.entries(currentValues).sort().forEach(([name, val]: [string, number]) => {
@@ -646,18 +742,35 @@ export default function App() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {groupedMetrics.map(({ category, items }) => (
-              <div key={category} className="glass rounded-2xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between bg-white/[0.03]">
+              <div key={category} className="glass rounded-2xl">
+                <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between bg-white/[0.03] rounded-t-2xl">
                   <span className="text-[11px] uppercase tracking-[0.2em] font-bold text-slate-300">{category}</span>
                   <span className="text-[9px] text-slate-500 tabular-nums">{items.length}</span>
                 </div>
                 <div className="divide-y divide-white/5">
-                  {items.map(([name, val]) => (
-                    <div key={name} className="px-4 py-2 flex items-center justify-between gap-2 hover:bg-white/[0.03] transition-colors">
-                      <span className="font-mono text-[11px] text-slate-400 truncate">{name.replace(/^eg4_/, '')}</span>
-                      <span className="text-[11px] font-bold tabular-nums whitespace-nowrap">{val.toLocaleString()}</span>
-                    </div>
-                  ))}
+                  {items.map(([name, val]) => {
+                    const short = name.replace(/^eg4_/, '');
+                    const info = metricInfo(short);
+                    return (
+                      <div
+                        key={name}
+                        tabIndex={0}
+                        className="group/row relative px-4 py-2 flex items-center justify-between gap-2 hover:bg-white/[0.03] focus:bg-white/[0.03] transition-colors outline-none cursor-help"
+                      >
+                        <span className="font-mono text-[11px] text-slate-400 truncate">{short}</span>
+                        <span className="text-[11px] font-bold tabular-nums whitespace-nowrap">{val.toLocaleString()}</span>
+                        {info && (
+                          <div className="pointer-events-none absolute bottom-full left-2 right-2 mb-1 z-50 opacity-0 group-hover/row:opacity-100 group-focus/row:opacity-100 transition-opacity duration-150">
+                            <div className="glass rounded-xl px-3 py-2 text-[10px] leading-snug text-slate-200 shadow-xl shadow-black/40">
+                              <span className="font-mono text-slate-400">{short}</span>
+                              <span className="mx-1 text-slate-500">·</span>
+                              {info}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}
