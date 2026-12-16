@@ -35,6 +35,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [rangeHours, setRangeHours] = useState<number>(3);
 
   // Fetch metric names starting with eg4
   useEffect(() => {
@@ -120,10 +121,11 @@ export default function App() {
         setError(`Prometheus API Error: ${errorMsg}`);
       }
 
-      // 2. Fetch history for key metrics (last 3 hours)
+      // 2. Fetch history for key metrics (selected range)
       const now = Math.floor(Date.now() / 1000);
-      const start = now - 3 * 3600;
-      const step = '240s'; // 4-minute steps to match data resolution
+      const start = now - rangeHours * 3600;
+      // Coarser steps for long ranges to keep point counts reasonable
+      const step = rangeHours <= 12 ? '240s' : '960s';
 
       // Use specific PromQL expressions as requested
       const historyQueries = [
@@ -178,7 +180,8 @@ export default function App() {
     fetchData();
     const interval = setInterval(fetchData, REFRESH_INTERVAL);
     return () => clearInterval(interval);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rangeHours]);
 
   const formatWatts = (w: number | undefined) => {
     if (w === undefined) return '0W';
@@ -187,7 +190,12 @@ export default function App() {
   };
 
   const formatTime = (unix: number) => {
-    return new Date(unix * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const d = new Date(unix * 1000);
+    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    // Include day for multi-day ranges so ticks stay unambiguous
+    return rangeHours >= 24
+      ? `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`
+      : time;
   };
 
   // Key stats mapping - trying to be flexible with naming
@@ -481,19 +489,36 @@ export default function App() {
             <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2">
               <Activity size={16} className="text-sky-300" />
               Power Distribution
-              <span className="text-slate-500 font-normal normal-case tracking-normal">(3H)</span>
             </h2>
-            <div className="flex gap-2">
-              {[
-                { label: 'PV', dot: 'bg-amber-400' },
-                { label: 'Load', dot: 'bg-sky-400' },
-                { label: 'Batt', dot: 'bg-emerald-400' },
-              ].map(l => (
-                <span key={l.label} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full glass text-[10px] uppercase tracking-widest font-semibold text-slate-300">
-                  <span className={cn("h-1.5 w-1.5 rounded-full", l.dot)} />
-                  {l.label}
-                </span>
-              ))}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex gap-1 p-1 rounded-full glass">
+                {[3, 6, 12, 24, 48].map(h => (
+                  <button
+                    key={h}
+                    onClick={() => setRangeHours(h)}
+                    className={cn(
+                      "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all",
+                      rangeHours === h
+                        ? "bg-white/15 text-white shadow-inner"
+                        : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    {h}H
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                {[
+                  { label: 'PV', dot: 'bg-amber-400' },
+                  { label: 'Load', dot: 'bg-sky-400' },
+                  { label: 'Batt', dot: 'bg-emerald-400' },
+                ].map(l => (
+                  <span key={l.label} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full glass text-[10px] uppercase tracking-widest font-semibold text-slate-300">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", l.dot)} />
+                    {l.label}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 
