@@ -40,6 +40,25 @@ function apiGet(path: string, params: Record<string, string | number> = {}) {
   return axios.get(`${API_BASE}${PROM_PATHS[path]}`, { params: p });
 }
 
+// Tracer MPPT metrics live on a separate Prometheus host (www.inetd.com:9090).
+// Dev mode proxies via /api/tracer/query (server.ts); static builds bake in
+// VITE_TRACER_API_BASE. Returns the first series value, or undefined on error.
+const TRACER_API_BASE: string = (import.meta.env.VITE_TRACER_API_BASE as string) || '';
+
+async function tracerQuery(query: string): Promise<number | undefined> {
+  try {
+    const res = TRACER_API_BASE
+      ? await axios.get(`${TRACER_API_BASE}/api/v1/query`, { params: { query } })
+      : await axios.get('/api/tracer/query', { params: { query } });
+    if (res.data.status === 'success' && res.data.data.result.length > 0) {
+      return parseFloat(res.data.data.result[0].value[1]);
+    }
+  } catch {
+    // Tracer source offline — leave value undefined.
+  }
+  return undefined;
+}
+
 // Energy-flow diagram building blocks
 function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, details, sublabelClass }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
@@ -180,6 +199,71 @@ function SunPanel({ ppv1, ppv2, dayMax }: { ppv1?: number; ppv2?: number; dayMax
   );
 }
 
+// Tracer MPPT solar input: same warm solar aesthetic as SunPanel, fed by the
+// separate AGM_Tracer Prometheus source (www.inetd.com:9090).
+function TracerSolarPanel({ pvWatts, pvVolts }: { pvWatts?: number; pvVolts?: number }) {
+  const total = pvWatts || 0;
+  const pct = Math.min(100, Math.max(0, (total / 2000) * 100));
+  const sunny = total > 10;
+  const heat = pct / 100;
+  return (
+    <div
+      className="relative overflow-hidden rounded-2xl border border-amber-400/25 px-4 py-3"
+      style={{
+        background: `linear-gradient(150deg, rgba(251,191,36,${(0.08 + heat * 0.22).toFixed(3)}), rgba(251,146,60,${(0.04 + heat * 0.10).toFixed(3)}) 55%, rgba(255,255,255,0.02))`,
+      }}
+    >
+      {/* Rotating sun rays, brighter as output climbs */}
+      <div
+        className="sun-rays pointer-events-none absolute -top-10 -right-10 h-32 w-32"
+        style={{ opacity: sunny ? 0.25 + heat * 0.55 : 0.08 }}
+      />
+      <div className="relative flex items-center gap-3">
+        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+          <div
+            className="sun-core absolute inset-1 rounded-full"
+            style={{
+              background: `radial-gradient(circle, rgba(253,224,71,${(0.45 + heat * 0.5).toFixed(3)}) 0%, rgba(251,191,36,${(0.22 + heat * 0.35).toFixed(3)}) 55%, transparent 78%)`,
+              '--sun-glow': `rgba(251,191,36,${(0.18 + heat * 0.55).toFixed(3)})`,
+            } as React.CSSProperties}
+          />
+          <Sun size={22} className={cn('relative', sunny ? 'text-amber-100' : 'text-amber-300/50')} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-amber-200/70 truncate">Tracer Solar</div>
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <span className="text-lg font-black tabular-nums whitespace-nowrap text-amber-50">{formatWatts(total)}</span>
+            <span className="text-[10px] font-mono tabular-nums text-amber-200/70 whitespace-nowrap">
+              {pvVolts !== undefined ? `${pvVolts.toFixed(1)}V` : '--'}
+            </span>
+          </div>
+        </div>
+      </div>
+      {/* 0-2000W gauge */}
+      <div className="relative mt-2">
+        <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-amber-200/60">
+          <span>0W</span>
+          <span className="font-bold tabular-nums text-amber-100/90">{pct.toFixed(0)}% of 2kW</span>
+          <span>2kW</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full border border-white/5 bg-black/30">
+          <div
+            className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 transition-[width] duration-700 ease-out"
+            style={{ width: `${pct}%` }}
+          >
+            {sunny && <div className="bar-shine absolute inset-0" />}
+          </div>
+        </div>
+      </div>
+      {/* MPPT charge status */}
+      <div className="relative mt-2 flex justify-between gap-4 border-t border-amber-200/10 pt-1.5 text-[10px] leading-snug">
+        <span className="font-mono text-amber-200/50">MPPT charge</span>
+        <span className="font-bold tabular-nums text-amber-100/80">{sunny ? 'active' : 'idle'}</span>
+      </div>
+    </div>
+  );
+}
+
 // Types for Prometheus data
 interface MetricData {
   metric: { [key: string]: string };
@@ -207,6 +291,9 @@ export default function App() {
   const [socTrend, setSocTrend] = useState<{ slope: number; soc: number } | null>(null);
   const [loadTrend, setLoadTrend] = useState<number[]>([]);
   const [todayExtremes, setTodayExtremes] = useState<{ socMin: number; socMax: number; pvMax: number } | null>(null);
+  // Tracer MPPT solar input (separate Prometheus host)
+  const [tracerPv, setTracerPv] = useState<number | undefined>(undefined);
+  const [tracerPvVolts, setTracerPvVolts] = useState<number | undefined>(undefined);
 
   // Fetch metric names starting with eg4
   useEffect(() => {
@@ -292,6 +379,14 @@ export default function App() {
         const errorMsg = currentRes.data.error || JSON.stringify(currentRes.data);
         setError(`Prometheus API Error: ${errorMsg}`);
       }
+
+      // 1b. Tracer MPPT solar input (separate Prometheus host: www.inetd.com:9090)
+      const [tpv, tvolts] = await Promise.all([
+        tracerQuery('AGM_Tracer{mode="pvWatts"}'),
+        tracerQuery('AGM_Tracer{mode="pvVolts"}'),
+      ]);
+      setTracerPv(tpv);
+      setTracerPvVolts(tvolts);
 
       // 2. Fetch history for key metrics (selected range)
       const now = Math.floor(Date.now() / 1000);
@@ -601,12 +696,21 @@ export default function App() {
   const pCharge = currentValues['eg4_pcharge'] || 0;
   const pDischarge = currentValues['eg4_pdischarge'] || 0;
 
-  // Inverter loss / self-consumption: battery out minus what actually reaches the house.
-  // Only meaningful while the battery is discharging (battery -> inverter -> loads).
+  // Net battery charging: Tracer solar input adjusted by the EG4's battery flow.
+  // EG4 discharging => subtract the discharge; EG4 charging => add the charge.
+  const eg4Flow = pCharge > 10 ? pCharge : pDischarge > 10 ? -pDischarge : 0;
+  const netCharge = (tracerPv || 0) + eg4Flow;
+
+  // Inverter loss / self-consumption: power balance through the EG4.
+  // Energy in (EG4 PV + battery discharge) minus energy out (house load + battery charge)
+  // is what the inverter burns as loss. peps is total load, not battery-only, so
+  // comparing it against pdischarge alone goes negative whenever solar covers the load.
   const pepsNow = currentValues['eg4_peps'] || 0;
-  const lossW = pDischarge - pepsNow;
-  const lossPct = pDischarge > 0 ? (lossW / pDischarge) * 100 : 0;
-  const lossActive = pDischarge > 10;
+  const eg4PvNow = (currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0);
+  const invIn = eg4PvNow + pDischarge;
+  const lossW = invIn - pepsNow - pCharge;
+  const lossPct = invIn > 0 ? (lossW / invIn) * 100 : 0;
+  const lossActive = invIn > 10 && lossW > 0;
 
   // Sparkline points for the Home panel (last 6h of load), scaled to a 100x28 viewBox.
   const loadSpark = loadTrend.length >= 2 ? (() => {
@@ -1071,6 +1175,13 @@ export default function App() {
           </h2>
           {/* Star arrangement: solar top, battery left, EG4 center, house right, generator below battery */}
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1.3fr_auto_1fr] md:grid-rows-[auto_auto_1fr] gap-3 md:gap-4 items-center">
+            {/* Tracer MPPT solar (top-left), charges the battery below */}
+            <div className="md:col-start-1 md:row-start-1">
+              <TracerSolarPanel pvWatts={tracerPv} pvVolts={tracerPvVolts} />
+            </div>
+            <div className="md:col-start-1 md:row-start-2">
+              <FlowArrow vertical color="#fbbf24" animated={(tracerPv || 0) > 10} />
+            </div>
             {/* Solar (top) */}
             <div className="md:col-start-3 md:row-start-1">
               <SunPanel ppv1={currentValues['eg4_ppv1']} ppv2={currentValues['eg4_ppv2']} dayMax={todayExtremes?.pvMax} />
@@ -1085,13 +1196,13 @@ export default function App() {
             {/* Left column: battery (top, level with EG4 top) + generator (bottom, level with EG4 bottom) */}
             <div className="md:col-start-1 md:row-start-3 h-full flex flex-col justify-between gap-3">
               <div
-                className={cn("rounded-2xl", (pCharge > 10 || pDischarge > 10) && "glow-pulse")}
-                style={{ '--pulse-color': pCharge > 10 ? 'rgba(52,211,153,0.30)' : 'rgba(251,113,133,0.30)' } as React.CSSProperties}
+                className={cn("rounded-2xl", (netCharge > 0 || pCharge > 10 || pDischarge > 10) && "glow-pulse")}
+                style={{ '--pulse-color': (netCharge > 0 || pCharge > 10) ? 'rgba(52,211,153,0.30)' : 'rgba(251,113,133,0.30)' } as React.CSSProperties}
               >
                 <FlowNode
                   icon={Battery} label="EVE Lifepo4 48v 60KW Battery"
                   value={getVal(['eg4_soc']) !== undefined ? `${getVal(['eg4_soc'])?.toFixed(1)}%` : '--%'}
-                  sublabel={batteryFlow.value > 0 ? `${batteryFlow.label} · ${formatWatts(batteryFlow.value)}` : batteryFlow.label}
+                  sublabel={netCharge > 0 ? `Charging · ${formatWatts(netCharge)}` : batteryFlow.value > 0 ? `${batteryFlow.label} · ${formatWatts(batteryFlow.value)}` : batteryFlow.label}
                   sublabelClass="text-xs"
                   chipClass="from-emerald-500/30 to-emerald-500/5 border-emerald-400/25" textClass="text-emerald-300"
                   details={
@@ -1152,7 +1263,7 @@ export default function App() {
                   <span>·</span>
                   <span>{getVal(['eg4_tinner']) !== undefined ? `${getVal(['eg4_tinner'])?.toFixed(1)} °C` : '-- °C'}</span>
                 </div>
-                {/* Power loss / self-consumption (battery out - house load) */}
+                {/* Power loss / self-consumption (PV + battery in - load - battery charge) */}
                 <div className="mt-1.5 flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/8 text-[10px] font-mono tabular-nums">
                   <span className="flex items-center gap-1 text-slate-500 uppercase tracking-wider text-[9px]">
                     <Gauge size={11} className="text-orange-300/70" />

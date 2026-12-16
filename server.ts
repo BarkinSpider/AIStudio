@@ -9,6 +9,8 @@ async function startServer() {
   // Prometheus Proxy
   // The user specified oracle.inetd.com:9090
   const PROMETHEUS_URL = "http://oracle.inetd.com:9090";
+  // Tracer MPPT metrics live on a separate Prometheus host (www.inetd.com:9090)
+  const TRACER_PROMETHEUS_URL = "http://www.inetd.com:9090";
 
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
@@ -70,6 +72,21 @@ async function startServer() {
     }
   });
 
+  // Tracer MPPT Prometheus proxy (separate host from the EG4 exporter)
+  app.get("/api/tracer/query", async (req, res) => {
+    const { query } = req.query;
+    try {
+      const response = await axios.get(`${TRACER_PROMETHEUS_URL}/api/v1/query`, {
+        params: { query },
+        timeout: 10000
+      });
+      res.json(response.data);
+    } catch (error: any) {
+      const status = error.response?.status || 500;
+      res.status(status).json(error.response?.data || { error: error.message });
+    }
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
@@ -81,8 +98,14 @@ async function startServer() {
     app.use(express.static("dist"));
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  // Clients that disconnect mid-response (browser refresh/abort) cause EPIPE on
+  // socket writes; without a handler Node treats it as fatal and the server dies.
+  server.on("connection", (socket) => {
+    socket.on("error", () => {});
   });
 }
 
