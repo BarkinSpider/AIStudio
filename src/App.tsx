@@ -16,12 +16,13 @@ function cn(...inputs: ClassValue[]) {
 }
 
 // Energy-flow diagram building blocks
-function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass }: {
+function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, info }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string; value: string; sublabel?: string; chipClass: string; textClass: string;
+  info?: React.ReactNode;
 }) {
   return (
-    <div className="glass rounded-2xl px-4 py-3 flex items-center gap-3">
+    <div className="group/node relative glass rounded-2xl px-4 py-3 flex items-center gap-3">
       <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl border bg-gradient-to-b shrink-0", chipClass)}>
         <Icon size={18} className={textClass} />
       </div>
@@ -30,6 +31,13 @@ function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass }: 
         <div className="text-lg font-black tabular-nums whitespace-nowrap">{value}</div>
         {sublabel && <div className={cn("text-[9px] uppercase font-bold tracking-widest", textClass)}>{sublabel}</div>}
       </div>
+      {info && (
+        <div className="pointer-events-none absolute bottom-full left-0 right-0 mb-1 z-50 opacity-0 group-hover/node:opacity-100 transition-opacity duration-150">
+          <div className="bg-[#0e1524] border border-white/15 rounded-xl px-3 py-2 text-[10px] leading-snug text-slate-200 shadow-xl shadow-black/60">
+            {info}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -653,15 +661,31 @@ export default function App() {
             <div className="md:col-start-1 md:row-start-1">
               <FlowNode
                 icon={Sun} label="PV Array"
-                value={formatWatts(currentValues['eg4_ppv'] !== undefined ? currentValues['eg4_ppv'] : (currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0) + (currentValues['eg4_ppv3'] || 0))}
+                value={formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0))}
                 chipClass="from-amber-500/30 to-amber-500/5 border-amber-400/25" textClass="text-amber-300"
+                info={
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex justify-between gap-4">
+                      <span className="font-mono text-slate-400">ppv1</span>
+                      <span className="font-bold tabular-nums">{formatWatts(currentValues['eg4_ppv1'])}</span>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <span className="font-mono text-slate-400">ppv2</span>
+                      <span className="font-bold tabular-nums">{formatWatts(currentValues['eg4_ppv2'])}</span>
+                    </div>
+                    <div className="flex justify-between gap-4 border-t border-white/10 pt-0.5 mt-0.5">
+                      <span className="font-mono text-slate-400">total</span>
+                      <span className="font-bold tabular-nums text-amber-300">{formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0))}</span>
+                    </div>
+                  </div>
+                }
               />
             </div>
             <div className="md:col-start-2 md:row-start-1">
               <FlowArrow
                 color="#fbbf24"
-                animated={((currentValues['eg4_ppv'] || 0) > 10)}
-                label={formatWatts(currentValues['eg4_ppv'] !== undefined ? currentValues['eg4_ppv'] : (currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0) + (currentValues['eg4_ppv3'] || 0))}
+                animated={((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0)) > 10}
+                label={formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0))}
               />
             </div>
             {/* Battery <-> EG4 */}
