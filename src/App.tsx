@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  AreaChart, Area
+  AreaChart, Area, BarChart, Bar
 } from 'recharts';
 import {
   Sun, Battery, Zap, Activity, AlertCircle, RefreshCw,
-  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu, PlugZap
+  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu, PlugZap,
+  UtilityPole, ChartColumnBig
 } from 'lucide-react';
 import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
@@ -64,19 +65,36 @@ function FlowArrow({ color, animated, reversed, label }: {
   color: string; animated: boolean; reversed?: boolean; label: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center gap-1 w-full py-1", reversed && "scale-x-[-1]")}>
-      <svg viewBox="0 0 100 16" className="w-full h-4">
-        <line
-          x1="2" y1="8" x2="86" y2="8"
-          stroke={color} strokeWidth="2.5" strokeLinecap="round"
-          strokeDasharray={animated ? '7 5' : '0'}
-          className={animated ? 'flow-line' : ''}
-          opacity={animated ? 1 : 0.35}
-        />
-        <path d="M86 2 L98 8 L86 14 Z" fill={color} opacity={animated ? 1 : 0.35} />
-      </svg>
-      <span className={cn("text-lg font-bold tabular-nums text-slate-300", reversed && "scale-x-[-1]")}>{label}</span>
-    </div>
+    <>
+      {/* Horizontal (desktop) */}
+      <div className={cn("hidden md:flex flex-col items-center gap-1 w-full py-1", reversed && "scale-x-[-1]")}>
+        <svg viewBox="0 0 100 16" className="w-full h-4">
+          <line
+            x1="2" y1="8" x2="86" y2="8"
+            stroke={color} strokeWidth="2.5" strokeLinecap="round"
+            strokeDasharray={animated ? '7 5' : '0'}
+            className={animated ? 'flow-line' : ''}
+            opacity={animated ? 1 : 0.35}
+          />
+          <path d="M86 2 L98 8 L86 14 Z" fill={color} opacity={animated ? 1 : 0.35} />
+        </svg>
+        <span className={cn("text-lg font-bold tabular-nums text-slate-300", reversed && "scale-x-[-1]")}>{label}</span>
+      </div>
+      {/* Vertical (mobile) */}
+      <div className="flex md:hidden flex-col items-center gap-0.5 py-1">
+        <svg viewBox="0 0 16 34" className="h-7 w-4">
+          <line
+            x1="8" y1="2" x2="8" y2="24"
+            stroke={color} strokeWidth="2.5" strokeLinecap="round"
+            strokeDasharray={animated ? '6 4' : '0'}
+            className={animated ? 'flow-line' : ''}
+            opacity={animated ? 1 : 0.35}
+          />
+          <path d="M2 24 L8 33 L14 24 Z" fill={color} opacity={animated ? 1 : 0.35} />
+        </svg>
+        <span className="text-[11px] font-bold tabular-nums text-slate-300">{label}</span>
+      </div>
+    </>
   );
 }
 
@@ -101,6 +119,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [rangeHours, setRangeHours] = useState<number>(3);
+  const [lastScrape, setLastScrape] = useState<number | null>(null);
+  const [dailyData, setDailyData] = useState<any[]>([]);
 
   // Fetch metric names starting with eg4
   useEffect(() => {
@@ -171,12 +191,15 @@ export default function App() {
           // If no metrics found with the regex, try to fetch some known ones individually
           console.log('No metrics found with regex, trying individual queries...');
         } else {
+          let maxTs = 0;
           results.forEach((res: any) => {
             // Handle both vector (value) and matrix (values) results
             const val = res.value ? res.value[1] : (res.values ? res.values[res.values.length - 1][1] : '0');
             values[res.metric.__name__] = parseFloat(val);
+            if (res.value) maxTs = Math.max(maxTs, res.value[0]);
           });
           setCurrentValues(values);
+          setLastScrape(maxTs || null);
           setError(null);
         }
       } else {
@@ -224,6 +247,40 @@ export default function App() {
 
       const formattedHistory = Object.values(timeMap).sort((a, b) => a.time - b.time);
       setHistoryData(formattedHistory);
+
+      // 3. Daily energy totals for the last 7 days.
+      // The eg4_*day counters rise from 0 at midnight to the day's total, so the
+      // max value within each calendar day is that day's total.
+      const dayStart = now - 7 * 86400;
+      const dailyQueries = [
+        { name: 'pv', query: 'eg4_epv1day + eg4_epv2day' },
+        { name: 'load', query: 'eg4_eepsday' },
+        { name: 'charge', query: 'eg4_echgday' },
+        { name: 'discharge', query: 'eg4_edischgday' },
+      ];
+      const dailyResults = await Promise.all(
+        dailyQueries.map(q => apiGet('/api/query_range', { query: q.query, start: dayStart, end: now, step: '3600s' }))
+      );
+      const dayMap: Record<string, any> = {};
+      dailyResults.forEach((res, idx) => {
+        if (res.data.status === 'success' && res.data.data.result.length > 0) {
+          res.data.data.result[0].values.forEach(([t, v]: [number, string]) => {
+            const d = new Date(t * 1000);
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            if (!dayMap[key]) {
+              dayMap[key] = {
+                day: key,
+                label: d.toLocaleDateString([], { weekday: 'short' }),
+                date: d.toLocaleDateString([], { month: 'short', day: 'numeric' }),
+              };
+            }
+            const val = parseFloat(v);
+            dayMap[key][dailyQueries[idx].name] = Math.max(dayMap[key][dailyQueries[idx].name] || 0, val);
+          });
+        }
+      });
+      setDailyData(Object.values(dayMap).sort((a, b) => a.day.localeCompare(b.day)));
+
       setLastUpdated(new Date());
       setError(null);
     } catch (err: any) {
@@ -398,13 +455,32 @@ export default function App() {
     return { label: 'Idle', color: 'text-slate-400', glow: '', chip: 'from-white/10 to-white/5 border-white/10', icon: Activity, value: 0 };
   }, [pCharge, pDischarge]);
 
+  // Stale-data detection: exporter refreshes every ~4 min; flag if older than 10 min
+  const staleSeconds = lastScrape !== null ? Math.max(0, Math.floor(Date.now() / 1000 - lastScrape)) : null;
+  const isStale = staleSeconds !== null && staleSeconds > 600;
+
+  // Threshold warnings for stat cards
+  const socVal = getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc']);
+  const cellDeltaVal = (getVal(['eg4_bmsmaxcellvolt']) !== undefined && getVal(['eg4_bmsmincellvolt']) !== undefined)
+    ? (getVal(['eg4_bmsmaxcellvolt'])! - getVal(['eg4_bmsmincellvolt'])!) * 1000
+    : undefined;
+  const invTempVal = getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp']);
+  const minCellTempVal = getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp']);
+  const warn = {
+    soc: socVal !== undefined && socVal < 20,
+    cellDelta: cellDeltaVal !== undefined && cellDeltaVal > 50,
+    invTemp: invTempVal !== undefined && invTempVal > 45,
+    minCellTemp: minCellTempVal !== undefined && minCellTempVal > 45,
+  };
+
   const stats = [
     {
       label: 'Battery SOC',
       value: getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc']) !== undefined ? `${getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc'])?.toFixed(1)}%` : '--%',
       icon: Battery,
       accent: 'emerald',
-      historyKey: 'soc'
+      historyKey: 'soc',
+      warn: warn.soc
     },
     {
       label: 'Battery Flow',
@@ -459,21 +535,24 @@ export default function App() {
         : '--mV',
       icon: Gauge,
       accent: 'cyan',
-      historyKey: 'cell_delta'
+      historyKey: 'cell_delta',
+      warn: warn.cellDelta
     },
     {
       label: 'Inv Temp',
       value: getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp']) !== undefined ? `${getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp'])?.toFixed(1)}°C` : '--°C',
       icon: Thermometer,
       accent: 'rose',
-      historyKey: 'inv_temp'
+      historyKey: 'inv_temp',
+      warn: warn.invTemp
     },
     {
       label: 'Min Cell Temp',
       value: getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp']) !== undefined ? `${getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp'])?.toFixed(1)}°C` : '--°C',
       icon: Thermometer,
       accent: 'blue',
-      historyKey: 'min_cell_temp'
+      historyKey: 'min_cell_temp',
+      warn: warn.minCellTemp
     },
   ];
 
@@ -532,12 +611,12 @@ export default function App() {
             </div>
             <div>
               <div className="flex items-center gap-3 mb-1">
-                <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-semibold text-emerald-300">
+                <span className={cn("flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-semibold", isStale ? "text-amber-300" : "text-emerald-300")}>
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                    {!isStale && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />}
+                    <span className={cn("relative inline-flex rounded-full h-2 w-2", isStale ? "bg-amber-400" : "bg-emerald-400")} />
                   </span>
-                  System Live
+                  {isStale ? 'Data Stale' : 'System Live'}
                 </span>
                 <span className={cn("flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border bg-gradient-to-b", batteryFlow.chip, batteryFlow.color)}>
                   <batteryFlow.icon size={11} strokeWidth={3} />
@@ -569,6 +648,18 @@ export default function App() {
             </div>
           </div>
         </header>
+
+        {/* Stale-data warning */}
+        {isStale && (
+          <div className="mb-6 glass rounded-2xl px-4 py-3 flex items-center gap-3 border !border-amber-400/30 bg-amber-500/[0.07]">
+            <AlertCircle size={18} className="text-amber-300 shrink-0" />
+            <p className="text-sm text-amber-200">
+              Data may be stale — last scrape {staleSeconds !== null && staleSeconds >= 3600
+                ? `${Math.floor(staleSeconds / 3600)}h ${Math.floor((staleSeconds % 3600) / 60)}m ago`
+                : `${Math.floor((staleSeconds || 0) / 60)}m ago`}. The exporter may be offline.
+            </p>
+          </div>
+        )}
 
         {/* Error / debug panel */}
         {error && (
@@ -652,16 +743,28 @@ export default function App() {
                 key={i}
                 className={cn(
                   "glass rounded-2xl px-4 py-3.5 group hover:-translate-y-0.5 hover:border-white/20 transition-all duration-300 shadow-lg shadow-black/20",
-                  a.glow
+                  a.glow,
+                  stat.warn && "!border-amber-400/40 shadow-amber-500/20"
                 )}
               >
                 <div className="flex items-center justify-between mb-2">
                   <div className={cn("flex h-8 w-8 items-center justify-center rounded-xl border bg-gradient-to-b", a.chip)}>
                     <stat.icon size={15} className={a.text} />
                   </div>
-                  {stat.subLabel && (
-                    <span className={cn("text-[9px] uppercase font-bold tracking-widest", a.text)}>{stat.subLabel}</span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {stat.warn && (
+                      <span className="flex items-center gap-1 text-amber-300" title="Outside normal range">
+                        <span className="relative flex h-1.5 w-1.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-400" />
+                        </span>
+                        <AlertCircle size={13} />
+                      </span>
+                    )}
+                    {stat.subLabel && (
+                      <span className={cn("text-[9px] uppercase font-bold tracking-widest", a.text)}>{stat.subLabel}</span>
+                    )}
+                  </div>
                 </div>
                 <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-slate-400 truncate">{stat.label}</div>
                 <div className="flex items-end justify-between gap-2">
@@ -803,18 +906,33 @@ export default function App() {
               </div>
             </div>
             {/* EG4 -> Home */}
-            <div className="md:col-start-4 md:row-start-1 md:row-span-3">
+            <div className="md:col-start-4 md:row-start-1">
               <FlowArrow
                 color="#38bdf8"
                 animated={(currentValues['eg4_peps'] || 0) > 10}
                 label={formatWatts(currentValues['eg4_peps'])}
               />
             </div>
-            <div className="md:col-start-5 md:row-start-1 md:row-span-3">
+            <div className="md:col-start-5 md:row-start-1">
               <FlowNode
                 icon={Home} label="Home Loads"
                 value={formatWatts(currentValues['eg4_peps'])}
                 chipClass="from-sky-500/30 to-sky-500/5 border-sky-400/25" textClass="text-sky-300"
+              />
+            </div>
+            {/* EG4 -> Grid */}
+            <div className="md:col-start-4 md:row-start-3">
+              <FlowArrow
+                color="#f472b6"
+                animated={(currentValues['eg4_ptogrid'] || 0) > 10}
+                label={formatWatts(currentValues['eg4_ptogrid'])}
+              />
+            </div>
+            <div className="md:col-start-5 md:row-start-3">
+              <FlowNode
+                icon={UtilityPole} label="Grid Export"
+                value={formatWatts(currentValues['eg4_ptogrid'])}
+                chipClass="from-pink-500/30 to-pink-500/5 border-pink-400/25" textClass="text-pink-300"
               />
             </div>
           </div>
@@ -859,7 +977,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="h-[400px] w-full">
+          <div className="h-[280px] md:h-[400px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={historyData}>
                 <defs>
@@ -944,6 +1062,61 @@ export default function App() {
                   name="Battery SOC"
                 />
               </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Daily energy — last 7 days */}
+        <div className="glass rounded-3xl p-6 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2">
+              <ChartColumnBig size={16} className="text-emerald-300" />
+              Daily Energy · 7 Days
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'PV', dot: 'bg-amber-400' },
+                { label: 'Load', dot: 'bg-sky-400' },
+                { label: 'Charge', dot: 'bg-emerald-400' },
+                { label: 'Discharge', dot: 'bg-rose-400' },
+              ].map(l => (
+                <span key={l.label} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full glass text-[10px] uppercase tracking-widest font-semibold text-slate-300">
+                  <span className={cn("h-1.5 w-1.5 rounded-full", l.dot)} />
+                  {l.label}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="h-[260px] md:h-[320px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dailyData} barGap={2} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  stroke="rgba(255,255,255,0.25)"
+                  fontSize={10}
+                  tickLine={false}
+                  axisLine={false}
+                  interval={0}
+                />
+                <YAxis
+                  stroke="rgba(255,255,255,0.25)"
+                  fontSize={10}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `${v}`}
+                  width={40}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'rgba(10,14,24,0.9)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', fontSize: '11px', backdropFilter: 'blur(8px)' }}
+                  cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                  formatter={(v: any, name: any) => [`${Number(v).toFixed(1)} kWh`, name]}
+                />
+                <Bar dataKey="pv" name="PV" fill="#fbbf24" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="load" name="Load" fill="#38bdf8" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="charge" name="Charge" fill="#34d399" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="discharge" name="Discharge" fill="#fb7185" radius={[3, 3, 0, 0]} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
