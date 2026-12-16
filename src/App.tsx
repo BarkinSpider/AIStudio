@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  AreaChart, Area, BarChart, Bar
+  AreaChart, Area, BarChart, Bar, Cell, ReferenceLine
 } from 'recharts';
 import {
   Sun, Battery, Zap, Activity, AlertCircle, RefreshCw,
   ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu, PlugZap,
-  ChartColumnBig
+  ChartColumnBig, TrendingUp, Scale
 } from 'lucide-react';
 import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
@@ -76,6 +76,15 @@ function FlowArrow({ color, animated, reversed, label }: {
             className={animated ? 'flow-line' : ''}
             opacity={animated ? 1 : 0.35}
           />
+          {animated && (
+            <line
+              x1="2" y1="8" x2="86" y2="8"
+              stroke={color} strokeWidth="4.5" strokeLinecap="round"
+              strokeDasharray="1 23"
+              className="flow-packet"
+              opacity="0.95"
+            />
+          )}
           <path d="M86 2 L98 8 L86 14 Z" fill={color} opacity={animated ? 1 : 0.35} />
         </svg>
         <span className={cn("text-lg font-bold tabular-nums text-slate-300", reversed && "scale-x-[-1]")}>{label}</span>
@@ -90,11 +99,97 @@ function FlowArrow({ color, animated, reversed, label }: {
             className={animated ? 'flow-line' : ''}
             opacity={animated ? 1 : 0.35}
           />
+          {animated && (
+            <line
+              x1="8" y1="2" x2="8" y2="24"
+              stroke={color} strokeWidth="4.5" strokeLinecap="round"
+              strokeDasharray="1 23"
+              className="flow-packet"
+              opacity="0.95"
+            />
+          )}
           <path d="M2 24 L8 33 L14 24 Z" fill={color} opacity={animated ? 1 : 0.35} />
         </svg>
         <span className="text-[11px] font-bold tabular-nums text-slate-300">{label}</span>
       </div>
     </>
+  );
+}
+
+// Shared watt formatter (module scope so flow components can use it)
+function formatWatts(w: number | undefined) {
+  if (w === undefined) return '0W';
+  if (w >= 1000) return `${(w / 1000).toFixed(2)}kW`;
+  return `${w.toFixed(0)}W`;
+}
+
+// Sunny PV panel: warm gradient that brightens with output, rotating sun
+// rays, a pulsing sun core, and a 0-2000W gauge bar.
+function SunPanel({ ppv1, ppv2, dayMax }: { ppv1?: number; ppv2?: number; dayMax?: number }) {
+  const total = (ppv1 || 0) + (ppv2 || 0);
+  const pct = Math.min(100, Math.max(0, (total / 2000) * 100));
+  const sunny = total > 10;
+  const heat = pct / 100;
+  return (
+    <div
+      className="relative overflow-hidden rounded-2xl border border-amber-400/25 px-4 py-3"
+      style={{
+        background: `linear-gradient(150deg, rgba(251,191,36,${(0.08 + heat * 0.22).toFixed(3)}), rgba(251,146,60,${(0.04 + heat * 0.10).toFixed(3)}) 55%, rgba(255,255,255,0.02))`,
+      }}
+    >
+      {/* Rotating sun rays, brighter as output climbs */}
+      <div
+        className="sun-rays pointer-events-none absolute -top-10 -right-10 h-32 w-32"
+        style={{ opacity: sunny ? 0.25 + heat * 0.55 : 0.08 }}
+      />
+      <div className="relative flex items-center gap-3">
+        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+          <div
+            className="sun-core absolute inset-1 rounded-full"
+            style={{
+              background: `radial-gradient(circle, rgba(253,224,71,${(0.45 + heat * 0.5).toFixed(3)}) 0%, rgba(251,191,36,${(0.22 + heat * 0.35).toFixed(3)}) 55%, transparent 78%)`,
+              '--sun-glow': `rgba(251,191,36,${(0.18 + heat * 0.55).toFixed(3)})`,
+            } as React.CSSProperties}
+          />
+          <Sun size={22} className={cn('relative', sunny ? 'text-amber-100' : 'text-amber-300/50')} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-amber-200/70 truncate">PV Array</div>
+          <div className="text-lg font-black tabular-nums whitespace-nowrap text-amber-50">{formatWatts(total)}</div>
+        </div>
+      </div>
+      {/* 0-2000W gauge */}
+      <div className="relative mt-2">
+        <div className="mb-1 flex items-center justify-between text-[9px] font-mono text-amber-200/60">
+          <span>0W</span>
+          <span className="font-bold tabular-nums text-amber-100/90">{pct.toFixed(0)}% of 2kW</span>
+          <span>2kW</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full border border-white/5 bg-black/30">
+          <div
+            className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 transition-[width] duration-700 ease-out"
+            style={{ width: `${pct}%` }}
+          >
+            {sunny && <div className="bar-shine absolute inset-0" />}
+          </div>
+        </div>
+      </div>
+      {/* Per-string breakdown */}
+      <div className="relative mt-2 flex flex-col gap-0.5 border-t border-amber-200/10 pt-1.5 text-[10px] leading-snug">
+        <div className="flex justify-between gap-4">
+          <span className="font-mono text-amber-200/50">ppv1</span>
+          <span className="font-bold tabular-nums text-amber-100/80">{formatWatts(ppv1)}</span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="font-mono text-amber-200/50">ppv2</span>
+          <span className="font-bold tabular-nums text-amber-100/80">{formatWatts(ppv2)}</span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="font-mono text-amber-200/50">today max</span>
+          <span className="font-bold tabular-nums text-amber-100/80">{dayMax !== undefined ? formatWatts(dayMax) : '--'}</span>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -121,6 +216,10 @@ export default function App() {
   const [rangeHours, setRangeHours] = useState<number>(3);
   const [lastScrape, setLastScrape] = useState<number | null>(null);
   const [dailyData, setDailyData] = useState<any[]>([]);
+  const [deltaMetric, setDeltaMetric] = useState<'load' | 'pv' | 'charge' | 'discharge'>('load');
+  const [socTrend, setSocTrend] = useState<{ slope: number; soc: number } | null>(null);
+  const [loadTrend, setLoadTrend] = useState<number[]>([]);
+  const [todayExtremes, setTodayExtremes] = useState<{ socMin: number; socMax: number; pvMax: number } | null>(null);
 
   // Fetch metric names starting with eg4
   useEffect(() => {
@@ -281,6 +380,73 @@ export default function App() {
       });
       setDailyData(Object.values(dayMap).sort((a, b) => a.day.localeCompare(b.day)));
 
+      // 4. SOC trend over the last 3h (linear regression) for the 50%-crossing projection.
+      // A short window tracks the current charge/discharge regime instead of the
+      // day/night average an 8h window would smooth into.
+      try {
+        const socTrendRes = await apiGet('/api/query_range', { query: 'eg4_soc', start: now - 3 * 3600, end: now, step: '300s' });
+        if (socTrendRes.data.status === 'success' && socTrendRes.data.data.result.length > 0) {
+          const pts = socTrendRes.data.data.result[0].values
+            .map(([t, v]: [number, string]) => ({ t, v: parseFloat(v) }))
+            .filter((p: { t: number; v: number }) => !isNaN(p.v));
+          if (pts.length >= 2) {
+            const t0 = pts[0].t;
+            const xs = pts.map((p: { t: number; v: number }) => (p.t - t0) / 3600); // hours from first point
+            const ys = pts.map((p: { t: number; v: number }) => p.v);
+            const n = pts.length;
+            const mx = xs.reduce((a: number, b: number) => a + b, 0) / n;
+            const my = ys.reduce((a: number, b: number) => a + b, 0) / n;
+            let num = 0, den = 0;
+            for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) * (xs[i] - mx); }
+            const slope = den > 0 ? num / den : 0; // % per hour
+            setSocTrend({ slope, soc: ys[ys.length - 1] });
+          }
+        }
+      } catch (e) {
+        console.error('SOC trend fetch failed', e);
+      }
+
+      // 5. Home load trend for the last 6h (sparkline in the Home panel).
+      try {
+        const loadTrendRes = await apiGet('/api/query_range', { query: 'eg4_peps', start: now - 6 * 3600, end: now, step: '600s' });
+        if (loadTrendRes.data.status === 'success' && loadTrendRes.data.data.result.length > 0) {
+          setLoadTrend(
+            loadTrendRes.data.data.result[0].values
+              .map(([, v]: [number, string]) => parseFloat(v))
+              .filter(v => !isNaN(v))
+          );
+        }
+      } catch (e) {
+        console.error('Load trend fetch failed', e);
+      }
+
+      // 6. Today's extremes: min/max SOC and max PV power since local midnight.
+      try {
+        const d = new Date();
+        const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000;
+        const [socRes, pvRes] = await Promise.all([
+          apiGet('/api/query_range', { query: 'eg4_soc', start: midnight, end: now, step: '300s' }),
+          apiGet('/api/query_range', { query: 'eg4_ppv1 + eg4_ppv2', start: midnight, end: now, step: '300s' }),
+        ]);
+        const socVals: number[] = [];
+        const pvVals: number[] = [];
+        if (socRes.data.status === 'success' && socRes.data.data.result.length > 0) {
+          socRes.data.data.result[0].values.forEach(([, v]: [number, string]) => { const n = parseFloat(v); if (!isNaN(n)) socVals.push(n); });
+        }
+        if (pvRes.data.status === 'success' && pvRes.data.data.result.length > 0) {
+          pvRes.data.data.result[0].values.forEach(([, v]: [number, string]) => { const n = parseFloat(v); if (!isNaN(n)) pvVals.push(n); });
+        }
+        if (socVals.length > 0 || pvVals.length > 0) {
+          setTodayExtremes({
+            socMin: socVals.length ? Math.min(...socVals) : 0,
+            socMax: socVals.length ? Math.max(...socVals) : 0,
+            pvMax: pvVals.length ? Math.max(...pvVals) : 0,
+          });
+        }
+      } catch (e) {
+        console.error('Today extremes fetch failed', e);
+      }
+
       setLastUpdated(new Date());
       setError(null);
     } catch (err: any) {
@@ -300,12 +466,6 @@ export default function App() {
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rangeHours]);
-
-  const formatWatts = (w: number | undefined) => {
-    if (w === undefined) return '0W';
-    if (w >= 1000) return `${(w / 1000).toFixed(2)}kW`;
-    return `${w.toFixed(0)}W`;
-  };
 
   const fmtKwh = (v: number | undefined) => {
     if (v === undefined) return '--';
@@ -454,6 +614,20 @@ export default function App() {
   const pCharge = currentValues['eg4_pcharge'] || 0;
   const pDischarge = currentValues['eg4_pdischarge'] || 0;
 
+  // Inverter loss / self-consumption: battery out minus what actually reaches the house.
+  // Only meaningful while the battery is discharging (battery -> inverter -> loads).
+  const pepsNow = currentValues['eg4_peps'] || 0;
+  const lossW = pDischarge - pepsNow;
+  const lossPct = pDischarge > 0 ? (lossW / pDischarge) * 100 : 0;
+  const lossActive = pDischarge > 10;
+
+  // Sparkline points for the Home panel (last 6h of load), scaled to a 100x28 viewBox.
+  const loadSpark = loadTrend.length >= 2 ? (() => {
+    const max = Math.max(...loadTrend, 1);
+    const pts = loadTrend.map((v, i) => `${(i / (loadTrend.length - 1)) * 100},${27 - (v / max) * 25}`);
+    return { line: pts.join(' '), area: `0,28 ${pts.join(' ')} 100,28` };
+  })() : null;
+
   const batteryFlow = useMemo(() => {
     if (pCharge > 10) return { label: 'Charging', color: 'text-emerald-300', glow: 'shadow-emerald-500/30', chip: 'from-emerald-500/25 to-emerald-500/5 border-emerald-400/30', icon: ArrowUpRight, value: pCharge };
     if (pDischarge > 10) return { label: 'Discharging', color: 'text-rose-300', glow: 'shadow-rose-500/30', chip: 'from-rose-500/25 to-rose-500/5 border-rose-400/30', icon: ArrowDownRight, value: pDischarge };
@@ -477,6 +651,65 @@ export default function App() {
     invTemp: invTempVal !== undefined && invTempVal > 45,
     minCellTemp: minCellTempVal !== undefined && minCellTempVal > 45,
   };
+
+  // ---- Weekly analytics: averages, per-day deltas, battery projection, verdict ----
+  const todayKey = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  // Full days only — today is still accumulating, so it would skew the average.
+  const fullDays = dailyData.filter((d: any) => d.day !== todayKey);
+  const avgOf = (vals: number[]) => (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0);
+  const weekAvg = fullDays.length > 0 ? {
+    pv: avgOf(fullDays.map((d: any) => d.pv || 0)),
+    load: avgOf(fullDays.map((d: any) => d.load || 0)),
+    charge: avgOf(fullDays.map((d: any) => d.charge || 0)),
+    discharge: avgOf(fullDays.map((d: any) => d.discharge || 0)),
+    days: fullDays.length,
+  } : null;
+
+  const todayPV = (currentValues['eg4_epv1day'] || 0) + (currentValues['eg4_epv2day'] || 0);
+  const todayLoad = currentValues['eg4_eepsday'] || 0;
+  const todayNet = todayPV - todayLoad;
+  const weeklyBalance = weekAvg ? weekAvg.pv - weekAvg.load : 0;
+
+  // Per-day % delta vs the weekly average for the selected metric
+  const deltaData = fullDays.map((d: any) => {
+    const avg = weekAvg ? weekAvg[deltaMetric] : 0;
+    const val = d[deltaMetric] || 0;
+    return { date: d.date, delta: avg > 0 ? ((val - avg) / avg) * 100 : 0, value: val, avg };
+  });
+  const deltaColor = (delta: number) => {
+    const moreIsBad = deltaMetric === 'load';
+    const positive = delta >= 0;
+    if (moreIsBad) return positive ? '#fb7185' : '#34d399'; // load: more = rose, less = emerald
+    return positive ? '#34d399' : '#fb7185';
+  };
+
+  // Battery 50%-crossing projection from the recent SOC slope (%/hour)
+  const socForecast = (() => {
+    if (!socTrend) return null;
+    const { slope, soc } = socTrend;
+    const fmtTime = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (soc > 50.5 && slope < -0.05) {
+      const hours = (soc - 50) / Math.abs(slope);
+      return { kind: 'falling' as const, hours, eta: fmtTime(new Date(Date.now() + hours * 3600000)), rate: Math.abs(slope) };
+    }
+    if (soc < 49.5 && slope > 0.05) {
+      const hours = (50 - soc) / slope;
+      return { kind: 'rising' as const, hours, eta: fmtTime(new Date(Date.now() + hours * 3600000)), rate: slope };
+    }
+    const steadyKind = soc > 50 ? 'above' : 'below';
+    return { kind: steadyKind, hours: null, eta: null, rate: slope };
+  })();
+
+  // Verdict: making more than we use, and should consumption be cut back?
+  const producingMore = weeklyBalance >= 0;
+  const verdict = producingMore
+    ? { ok: true, text: `You're making more than you use on average (+${weeklyBalance.toFixed(1)} kWh/day). No need to cut back.` }
+    : (socVal !== undefined && socVal > 60
+      ? { ok: false, text: `You're using more than you make (${weeklyBalance.toFixed(1)} kWh/day), but the battery has headroom at ${socVal.toFixed(0)}%. Keep an eye on it.` }
+      : { ok: false, text: `You're using more than you make (${weeklyBalance.toFixed(1)} kWh/day) and the battery is low — cut back consumption.` });
 
   const stats = [
     {
@@ -828,27 +1061,7 @@ export default function App() {
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1.3fr_auto_1fr] gap-3 md:gap-4 items-center">
             {/* PV -> EG4 */}
             <div className="md:col-start-1 md:row-start-1">
-              <FlowNode
-                icon={Sun} label="PV Array"
-                value={formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0))}
-                chipClass="from-amber-500/30 to-amber-500/5 border-amber-400/25" textClass="text-amber-300"
-                details={
-                  <div className="flex flex-col gap-0.5 mt-1 text-[10px] leading-snug">
-                    <div className="flex justify-between gap-4">
-                      <span className="font-mono text-slate-400">ppv1</span>
-                      <span className="font-bold tabular-nums">{formatWatts(currentValues['eg4_ppv1'])}</span>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <span className="font-mono text-slate-400">ppv2</span>
-                      <span className="font-bold tabular-nums">{formatWatts(currentValues['eg4_ppv2'])}</span>
-                    </div>
-                    <div className="flex justify-between gap-4 border-t border-white/10 pt-0.5 mt-0.5">
-                      <span className="font-mono text-slate-400">total</span>
-                      <span className="font-bold tabular-nums text-amber-300">{formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0))}</span>
-                    </div>
-                  </div>
-                }
-              />
+              <SunPanel ppv1={currentValues['eg4_ppv1']} ppv2={currentValues['eg4_ppv2']} dayMax={todayExtremes?.pvMax} />
             </div>
             <div className="md:col-start-2 md:row-start-1">
               <FlowArrow
@@ -858,17 +1071,25 @@ export default function App() {
               />
             </div>
             {/* Battery <-> EG4 */}
-            <div className="md:col-start-1 md:row-start-2">
+            <div
+              className={cn("md:col-start-1 md:row-start-2 rounded-2xl", (pCharge > 10 || pDischarge > 10) && "glow-pulse")}
+              style={{ '--pulse-color': pCharge > 10 ? 'rgba(52,211,153,0.30)' : 'rgba(251,113,133,0.30)' } as React.CSSProperties}
+            >
               <FlowNode
                 icon={Battery} label="Battery"
                 value={getVal(['eg4_soc']) !== undefined ? `${getVal(['eg4_soc'])?.toFixed(1)}%` : '--%'}
                 sublabel={batteryFlow.label}
                 chipClass="from-emerald-500/30 to-emerald-500/5 border-emerald-400/25" textClass="text-emerald-300"
                 details={
-                  <div className="flex gap-2 mt-1 text-[10px] font-mono text-slate-400 tabular-nums">
-                    <span>{getVal(['eg4_vbat']) !== undefined ? `${getVal(['eg4_vbat'])?.toFixed(2)} V` : '-- V'}</span>
-                    <span>·</span>
-                    <span>{getVal(['eg4_bmscyclecnt']) !== undefined ? `${getVal(['eg4_bmscyclecnt'])} cycles` : '-- cycles'}</span>
+                  <div className="flex flex-col gap-0.5 mt-1 text-[10px] font-mono text-slate-400 tabular-nums">
+                    <div className="flex gap-2">
+                      <span>{getVal(['eg4_vbat']) !== undefined ? `${getVal(['eg4_vbat'])?.toFixed(2)} V` : '-- V'}</span>
+                      <span>·</span>
+                      <span>{getVal(['eg4_bmscyclecnt']) !== undefined ? `${getVal(['eg4_bmscyclecnt'])} cycles` : '-- cycles'}</span>
+                    </div>
+                    <div className="text-emerald-300/70">
+                      today {todayExtremes ? `${todayExtremes.socMin.toFixed(0)}–${todayExtremes.socMax.toFixed(0)}%` : '--'}
+                    </div>
                   </div>
                 }
               />
@@ -900,7 +1121,10 @@ export default function App() {
             </div>
             {/* EG4 6000XP center */}
             <div className="md:col-start-3 md:row-start-1 md:row-span-3 md:self-stretch">
-              <div className="glass rounded-2xl px-5 py-4 h-full flex flex-col items-center justify-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10">
+              <div
+                className="glass rounded-2xl px-5 py-4 h-full flex flex-col items-center justify-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10 glow-pulse-slow"
+                style={{ '--pulse-color': 'rgba(251,191,36,0.16)' } as React.CSSProperties}
+              >
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-b from-amber-500/30 to-amber-500/5 border-amber-400/25">
                   <Cpu size={22} className="text-amber-300" />
                 </div>
@@ -915,6 +1139,32 @@ export default function App() {
                   <span>·</span>
                   <span>{getVal(['eg4_tinner']) !== undefined ? `${getVal(['eg4_tinner'])?.toFixed(1)} °C` : '-- °C'}</span>
                 </div>
+                {/* Power loss / self-consumption (battery out - house load) */}
+                <div className="mt-1.5 flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/8 text-[10px] font-mono tabular-nums">
+                  <span className="flex items-center gap-1 text-slate-500 uppercase tracking-wider text-[9px]">
+                    <Gauge size={11} className="text-orange-300/70" />
+                    loss
+                  </span>
+                  <span className={cn("font-bold", lossActive ? "text-orange-300" : "text-slate-500")}>
+                    {lossActive ? `${lossW.toFixed(0)}W · ${lossPct.toFixed(1)}%` : '—'}
+                  </span>
+                </div>
+                {/* Daily energy metrics */}
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5 w-full">
+                  {[
+                    { label: 'pv today', value: ((currentValues['eg4_epv1day'] || 0) + (currentValues['eg4_epv2day'] || 0)).toFixed(1), color: 'text-amber-300' },
+                    { label: 'load today', value: (currentValues['eg4_eepsday'] || 0).toFixed(1), color: 'text-sky-300' },
+                    { label: 'charged', value: (currentValues['eg4_echgday'] || 0).toFixed(1), color: 'text-emerald-300' },
+                    { label: 'discharged', value: (currentValues['eg4_edischgday'] || 0).toFixed(1), color: 'text-rose-300' },
+                  ].map(m => (
+                    <div key={m.label} className="rounded-lg bg-white/[0.04] border border-white/8 px-2 py-1 text-left">
+                      <div className="text-[8px] uppercase tracking-widest text-slate-500">{m.label}</div>
+                      <div className={cn("text-[11px] font-bold tabular-nums", m.color)}>
+                        {m.value} <span className="text-[8px] font-semibold text-slate-500">kWh</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
             {/* EG4 -> Home */}
@@ -925,12 +1175,67 @@ export default function App() {
                 label={formatWatts(currentValues['eg4_peps'])}
               />
             </div>
-            <div className="md:col-start-5 md:row-start-1">
-              <FlowNode
-                icon={Home} label="Home Loads"
-                value={formatWatts(currentValues['eg4_peps'])}
-                chipClass="from-sky-500/30 to-sky-500/5 border-sky-400/25" textClass="text-sky-300"
-              />
+            {/* Home loads — full-height panel with gauge, 6h sparkline and metrics */}
+            <div
+              className={cn("md:col-start-5 md:row-start-1 md:row-span-3 md:self-stretch rounded-2xl", pepsNow > 10 && "glow-pulse")}
+              style={{ '--pulse-color': 'rgba(56,189,248,0.28)' } as React.CSSProperties}
+            >
+              <div className="glass rounded-2xl px-5 py-4 h-full flex flex-col justify-center gap-3 border !border-sky-400/25 shadow-lg shadow-sky-500/10">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border bg-gradient-to-b from-sky-500/30 to-sky-500/5 border-sky-400/25 shrink-0">
+                    <Home size={20} className="text-sky-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-slate-400">Home Loads</div>
+                    <div className="text-2xl font-black tabular-nums text-sky-100 leading-tight">{formatWatts(pepsNow)}</div>
+                  </div>
+                </div>
+                {/* Load gauge vs inverter rating */}
+                <div>
+                  <div className="flex justify-between text-[9px] uppercase tracking-widest text-slate-500 mb-1">
+                    <span>of 6kW inverter</span>
+                    <span className="tabular-nums text-sky-300/80">{Math.min(100, (pepsNow / 6000) * 100).toFixed(0)}%</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
+                    <div
+                      className={cn("h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-700", pepsNow > 10 && "bar-shine")}
+                      style={{ width: `${Math.min(100, (pepsNow / 6000) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+                {/* 6h load sparkline */}
+                <div>
+                  <div className="flex justify-between text-[9px] uppercase tracking-widest text-slate-500 mb-1">
+                    <span>6h trend</span>
+                    <span className="tabular-nums">
+                      {loadTrend.length >= 2 ? `${Math.min(...loadTrend).toFixed(0)}–${Math.max(...loadTrend).toFixed(0)}W` : '--'}
+                    </span>
+                  </div>
+                  {loadSpark ? (
+                    <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="w-full h-9">
+                      <polygon points={loadSpark.area} fill="rgba(56,189,248,0.12)" />
+                      <polyline points={loadSpark.line} fill="none" stroke="#38bdf8" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <div className="h-9 flex items-center text-[10px] text-slate-600">--</div>
+                  )}
+                </div>
+                {/* Metrics row */}
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: 'Today', value: `${(currentValues['eg4_eepsday'] || 0).toFixed(1)}`, unit: 'kWh' },
+                    { label: 'EPS Out', value: `${(currentValues['eg4_seps'] || 0).toFixed(0)}`, unit: 'W' },
+                    { label: 'Freq', value: getVal(['eg4_feps']) !== undefined ? getVal(['eg4_feps'])?.toFixed(2) : '--', unit: 'Hz' },
+                  ].map(m => (
+                    <div key={m.label} className="rounded-lg bg-white/[0.04] border border-white/8 px-2 py-1.5 text-center">
+                      <div className="text-[8px] uppercase tracking-widest text-slate-500">{m.label}</div>
+                      <div className="text-[11px] font-bold tabular-nums text-sky-200">
+                        {m.value} <span className="text-[8px] font-semibold text-slate-500">{m.unit}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1115,6 +1420,150 @@ export default function App() {
                 <Bar dataKey="discharge" name="Discharge" fill="#fb7185" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Weekly insights — averages, deltas, battery projection, verdict */}
+        <div className="glass rounded-3xl p-6 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2">
+              <TrendingUp size={16} className="text-emerald-300" />
+              Weekly Insights
+            </h2>
+            {weekAvg && (
+              <span className="text-[10px] text-slate-500 uppercase tracking-widest">
+                {weekAvg.days} full days · today excluded from avg
+              </span>
+            )}
+          </div>
+
+          {/* Verdict */}
+          <div className={cn(
+            "mb-4 rounded-2xl px-4 py-3 border flex items-start gap-3",
+            verdict.ok ? "bg-emerald-500/[0.07] border-emerald-400/25" : "bg-rose-500/[0.07] border-rose-400/25"
+          )}>
+            {verdict.ok
+              ? <TrendingUp size={18} className="text-emerald-300 shrink-0 mt-0.5" />
+              : <AlertCircle size={18} className="text-rose-300 shrink-0 mt-0.5" />}
+            <p className={cn("text-sm leading-snug", verdict.ok ? "text-emerald-200" : "text-rose-200")}>{verdict.text}</p>
+          </div>
+
+          {/* Summary cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-2xl bg-white/[0.03] border border-white/8 px-4 py-3">
+              <div className="text-[9px] uppercase tracking-widest text-slate-500 mb-1.5">Today so far</div>
+              <div className="text-sm font-bold tabular-nums text-amber-300">
+                {todayPV.toFixed(1)}<span className="text-[10px] font-normal text-slate-500"> kWh PV</span>
+              </div>
+              <div className="text-sm font-bold tabular-nums text-sky-300 mt-0.5">
+                {todayLoad.toFixed(1)}<span className="text-[10px] font-normal text-slate-500"> kWh load</span>
+              </div>
+              <div className={cn("text-[10px] font-mono tabular-nums mt-1", todayNet >= 0 ? "text-emerald-300" : "text-rose-300")}>
+                net {todayNet >= 0 ? '+' : ''}{todayNet.toFixed(1)} kWh
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/[0.03] border border-white/8 px-4 py-3">
+              <div className="text-[9px] uppercase tracking-widest text-slate-500 mb-1.5">
+                Weekly avg / day{weekAvg ? ` · ${weekAvg.days}d` : ''}
+              </div>
+              <div className="text-sm font-bold tabular-nums text-amber-300">
+                {weekAvg ? weekAvg.pv.toFixed(1) : '--'}<span className="text-[10px] font-normal text-slate-500"> kWh PV</span>
+              </div>
+              <div className="text-sm font-bold tabular-nums text-sky-300 mt-0.5">
+                {weekAvg ? weekAvg.load.toFixed(1) : '--'}<span className="text-[10px] font-normal text-slate-500"> kWh load</span>
+              </div>
+              <div className={cn("text-[10px] font-mono tabular-nums mt-1 flex items-center gap-1", weeklyBalance >= 0 ? "text-emerald-300" : "text-rose-300")}>
+                <Scale size={11} /> {weeklyBalance >= 0 ? '+' : ''}{weeklyBalance.toFixed(1)} kWh/day balance
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/[0.03] border border-white/8 px-4 py-3">
+              <div className="text-[9px] uppercase tracking-widest text-slate-500 mb-1.5">Battery · 50% projection</div>
+              <div className="text-sm font-bold tabular-nums text-emerald-300">
+                {socVal !== undefined ? `${socVal.toFixed(1)}%` : '--%'}
+                {socTrend && (
+                  <span className="text-[10px] font-normal text-slate-400">
+                    {' '}{socTrend.slope >= 0 ? '+' : ''}{socTrend.slope.toFixed(1)}%/hr
+                  </span>
+                )}
+              </div>
+              <div className="text-[10px] font-mono mt-1 text-slate-400 leading-snug">
+                {socForecast ? (
+                  socForecast.kind === 'falling' ? (
+                    <>Hits 50% in ~{socForecast.hours!.toFixed(1)}h <span className="text-slate-500">(~{socForecast.eta})</span> at current rate</>
+                  ) : socForecast.kind === 'rising' ? (
+                    <>Above 50% in ~{socForecast.hours!.toFixed(1)}h <span className="text-slate-500">(~{socForecast.eta})</span> at current rate</>
+                  ) : socForecast.kind === 'above' ? (
+                    <>Above 50%, holding steady</>
+                  ) : (
+                    <>Below 50%</>
+                  )
+                ) : '—'}
+              </div>
+            </div>
+          </div>
+
+          {/* % delta chart vs weekly average */}
+          <div className="mt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <span className="text-[11px] uppercase tracking-widest font-bold text-slate-400 flex items-center gap-1.5">
+                <TrendingUp size={13} className="text-emerald-300" />
+                Daily {deltaMetric} vs. average
+              </span>
+              <div className="flex gap-1 p-1 rounded-full glass">
+                {(['load', 'pv', 'charge', 'discharge'] as const).map(m => (
+                  <button
+                    key={m}
+                    onClick={() => setDeltaMetric(m)}
+                    className={cn(
+                      "px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all",
+                      deltaMetric === m ? "bg-white/15 text-white shadow-inner" : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="h-[220px] md:h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={deltaData} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <XAxis dataKey="date" stroke="rgba(255,255,255,0.25)" fontSize={10} tickLine={false} axisLine={false} interval={0} />
+                  <YAxis stroke="rgba(255,255,255,0.25)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={44} />
+                  <ReferenceLine y={0} stroke="rgba(255,255,255,0.25)" />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                    content={({ active, payload }: any) => {
+                      if (!active || !payload || !payload.length) return null;
+                      const p = payload[0].payload;
+                      return (
+                        <div className="rounded-xl border border-white/12 bg-[#0a0e18]/95 px-3 py-2 text-[11px] backdrop-blur-md">
+                          <div className="font-bold text-slate-200">{p.date}</div>
+                          <div className="font-mono tabular-nums text-slate-400 mt-0.5">
+                            {p.value.toFixed(1)} kWh · avg {p.avg.toFixed(1)}
+                          </div>
+                          <div className="font-bold tabular-nums mt-0.5" style={{ color: deltaColor(p.delta) }}>
+                            {p.delta >= 0 ? '+' : ''}{p.delta.toFixed(1)}% vs avg
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar dataKey="delta" radius={[2, 2, 2, 2]}>
+                    {deltaData.map((d, i) => (
+                      <Cell key={i} fill={deltaColor(d.delta)} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <p className="text-[10px] text-slate-500 mt-2">
+              {deltaMetric === 'load'
+                ? 'Rose = using more than your average day · green = less.'
+                : 'Green = more than your average day · rose = less.'}
+            </p>
           </div>
         </div>
 

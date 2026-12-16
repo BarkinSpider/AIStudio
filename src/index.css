@@ -42,6 +42,62 @@ body {
   animation: flowDash 1.1s linear infinite;
 }
 
+/* Bright energy packets traveling along the flow arrows */
+@keyframes flowPacket {
+  to { stroke-dashoffset: -24; }
+}
+
+.flow-packet {
+  animation: flowPacket 1.3s linear infinite;
+}
+
+/* Sunny PV panel: rotating rays + pulsing sun core */
+@keyframes spinSlow {
+  to { transform: rotate(360deg); }
+}
+
+.sun-rays {
+  background: repeating-conic-gradient(from 0deg, rgba(251, 191, 36, 0.55) 0deg 7deg, transparent 7deg 24deg);
+  border-radius: 9999px;
+  -webkit-mask-image: radial-gradient(circle, black 25%, transparent 68%);
+  mask-image: radial-gradient(circle, black 25%, transparent 68%);
+  animation: spinSlow 26s linear infinite;
+}
+
+@keyframes sunPulse {
+  0%, 100% { box-shadow: 0 0 14px 1px var(--sun-glow, rgba(251, 191, 36, 0.3)); }
+  50% { box-shadow: 0 0 28px 8px var(--sun-glow, rgba(251, 191, 36, 0.3)); }
+}
+
+.sun-core {
+  animation: sunPulse 3s ease-in-out infinite;
+}
+
+/* Shimmer sweeping across the PV gauge bar */
+@keyframes barShine {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.bar-shine {
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.5) 50%, transparent 70%);
+  animation: barShine 1.7s ease-in-out infinite;
+}
+
+/* Glow pulse for active flow nodes (color via --pulse-color) */
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 8px 0 var(--pulse-color, rgba(255, 255, 255, 0.12)); }
+  50% { box-shadow: 0 0 24px 5px var(--pulse-color, rgba(255, 255, 255, 0.12)); }
+}
+
+.glow-pulse {
+  animation: glowPulse 2.2s ease-in-out infinite;
+}
+
+.glow-pulse-slow {
+  animation: glowPulse 4.5s ease-in-out infinite;
+}
+
 /* Spinning logo cube (header) */
 @keyframes rotateCube {
   0% { transform: rotateX(0deg) rotateY(0deg); }
