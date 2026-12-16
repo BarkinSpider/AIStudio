@@ -75,7 +75,7 @@ function FlowArrow({ color, animated, reversed, label }: {
         />
         <path d="M86 2 L98 8 L86 14 Z" fill={color} opacity={animated ? 1 : 0.35} />
       </svg>
-      <span className={cn("text-[10px] font-bold tabular-nums text-slate-300", reversed && "scale-x-[-1]")}>{label}</span>
+      <span className={cn("text-lg font-bold tabular-nums text-slate-300", reversed && "scale-x-[-1]")}>{label}</span>
     </div>
   );
 }
@@ -490,6 +490,24 @@ export default function App() {
     slate: { text: 'text-slate-400', chip: 'from-white/10 to-white/5 border-white/10', stroke: '#94a3b8', glow: '' },
   };
 
+  // Units per sparkline history key, for the hover tooltip
+  const unitMap: Record<string, string> = {
+    soc: '%', battery_power: 'W', pv_power: 'W', today_energy: 'kWh',
+    load_power: 'W', battery_voltage: 'V', cycles: '', cell_delta: 'mV',
+    inv_temp: '°C', min_cell_temp: '°C',
+  };
+
+  const formatSparkVal = (key: string, v: number) => {
+    const unit = unitMap[key] || '';
+    if (unit === 'W') return formatWatts(v);
+    if (unit === '%') return `${v.toFixed(1)}%`;
+    if (unit === 'V') return `${v.toFixed(2)}V`;
+    if (unit === 'kWh') return `${v.toFixed(1)}kWh`;
+    if (unit === 'mV') return `${v.toFixed(1)}mV`;
+    if (unit === '°C') return `${v.toFixed(1)}°C`;
+    return `${v.toFixed(0)}`;
+  };
+
   return (
     <div className="min-h-screen text-white font-sans relative overflow-x-hidden">
       {/* Ambient background */}
@@ -651,6 +669,24 @@ export default function App() {
                   <div className="h-8 w-24 shrink-0 opacity-40 group-hover:opacity-90 transition-opacity">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={historyData}>
+                        <Tooltip
+                          cursor={{ stroke: 'rgba(255,255,255,0.25)', strokeWidth: 1 }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const p = payload[0].payload;
+                            const v = p[stat.historyKey];
+                            if (typeof v !== 'number') return null;
+                            return (
+                              <div
+                                className="bg-[#0e1524] border border-white/15 rounded-lg px-2 py-1 text-[10px] leading-snug shadow-xl shadow-black/60"
+                                style={{ transform: 'translateY(calc(-100% - 26px))' }}
+                              >
+                                <div className="text-slate-400">{formatTime(p.time)}</div>
+                                <div className="font-bold tabular-nums" style={{ color: a.stroke }}>{formatSparkVal(stat.historyKey, v)}</div>
+                              </div>
+                            );
+                          }}
+                        />
                         <Line
                           type="monotone"
                           dataKey={stat.historyKey}
