@@ -1,0 +1,55 @@
+# ChateauSolar — Version History
+
+All releases of the Chateau Lake Solar telemetry dashboard. Newest first.
+
+## v1.0.7 — 2026-12-16
+Tracer solar input, battery & loss math fixes, EG4 gear animation.
+
+- **Tracer MPPT solar panel** in the energy flow chart — second solar source fed by a separate Prometheus host (`www.inetd.com:9090`, `AGM_Tracer{mode="pvWatts"}`), with 0–2 kW gauge and MPPT charge status.
+- **EG4 "working" animation** — two meshing gear trains in the panel's clear top corners (adjacent cogs spin opposite ways at speeds inversely proportional to size), plus a pulsing engine glow and activity-keyed border pulse.
+- **Fixed:** battery box charging logic — now net solar (Tracer PV plus EG4 charge, or minus EG4 discharge); was double-counting EG4's own PV strings.
+- **Fixed:** EG4 inverter loss readout — proper power balance (EG4 PV + battery discharge) − (house load + battery charge); old formula went negative whenever solar covered the load.
+- Dev server: `/api/tracer/query` proxy route; hardened against client-disconnect crashes (EPIPE).
+
+## v1.0.6 — 2026-12-16
+Shaded sparklines, trends header, flowchart restructure.
+
+- Sparkline graphs with area shading inside bordered boxes; new "Stat Trends" header showing duration and resolution; default chart range 24h; PV Power card shows "Idle" at 0W.
+- Energy flow diagram: battery and generator stacked in the left column aligned to the EG4 box; generator flow arrow points into the EG4; compacted layout.
+- Equipment titles: "EVE Lifepo4 48v 60KW Battery", "Westinghouse 7500DF Generator".
+
+## v1.0.5 — 2026-12-16
+Energy flow redesign + Weekly Insights.
+
+- Animated flowchart: glowing flow packets, sun/battery/home glow pulses reacting to live power.
+- Solar panel: rotating sun rays, pulsing core, 0–2 kW gauge, per-string breakdown, daily max PV wattage.
+- Home panel: full-height card with 6 kW inverter gauge, 6-hour load sparkline, today kWh / EPS output / frequency.
+- Battery node: daily min–max SOC readout. EG4 box: inverter loss pill + daily PV/load/charged/discharged kWh grid.
+- Weekly Insights: verdict banner, today-so-far and weekly-average cards, battery 50% projection from 3-hour SOC regression, per-day % delta chart vs weekly average.
+- Daily energy totals (7 days) from the inverter's day counters; last-scrape timestamp and stale-data detection.
+
+## v1.0.4 — 2026-12-16
+Off-grid flow, cell panels, all-time totals.
+
+- Off-grid flow diagram: Grid Export node removed (system is off-grid).
+- Cell Delta and Min Cell Temp cards grouped side by side.
+- All-time totals in the header: PV generated, load served, charge, discharge (kWh) from the `eg4_*all` counters.
+
+## v1.0.3 — 2026-12-16
+Mobile layout, grid export, daily energy.
+
+- Phone-friendly layout: energy flow diagram stacks vertically with animated down-arrows; charts shrink to fit small screens.
+- Grid Export node in the energy flow diagram (`eg4_ptogrid`).
+- Daily Energy chart: 7-day bar chart of PV / load / charge / discharge (kWh).
+- Stale-data warning banner + header indicator when the last scrape is older than 10 minutes.
+- Warning badges on stat cards: SOC < 20%, cell delta > 50 mV, inverter/cell temp > 45 °C.
+
+## v1.0.2 — 2026-12-16
+- Larger flow-arrow labels.
+- Sparkline hover tooltips (time + value) positioned above the chart.
+
+## v1.0.1 — 2026-12-16
+- Restored the spinning logo cube in the header.
+
+## v1.0.0 — 2026-12-16
+- Initial static build of the EG4 solar dashboard. Unzip into any web subfolder and open `index.html`. Talks directly to Prometheus at `http://oracle.inetd.com:9090` (no backend needed).
