@@ -6,7 +6,7 @@ import {
 import {
   Sun, Battery, Zap, Activity, AlertCircle, RefreshCw,
   ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu, PlugZap,
-  UtilityPole, ChartColumnBig
+  ChartColumnBig
 } from 'lucide-react';
 import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
@@ -307,6 +307,11 @@ export default function App() {
     return `${w.toFixed(0)}W`;
   };
 
+  const fmtKwh = (v: number | undefined) => {
+    if (v === undefined) return '--';
+    return `${Math.round(v).toLocaleString()} kWh`;
+  };
+
   const formatTime = (unix: number) => {
     const d = new Date(unix * 1000);
     const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -539,20 +544,20 @@ export default function App() {
       warn: warn.cellDelta
     },
     {
-      label: 'Inv Temp',
-      value: getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp']) !== undefined ? `${getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp'])?.toFixed(1)}°C` : '--°C',
-      icon: Thermometer,
-      accent: 'rose',
-      historyKey: 'inv_temp',
-      warn: warn.invTemp
-    },
-    {
       label: 'Min Cell Temp',
       value: getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp']) !== undefined ? `${getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp'])?.toFixed(1)}°C` : '--°C',
       icon: Thermometer,
       accent: 'blue',
       historyKey: 'min_cell_temp',
       warn: warn.minCellTemp
+    },
+    {
+      label: 'Inv Temp',
+      value: getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp']) !== undefined ? `${getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp'])?.toFixed(1)}°C` : '--°C',
+      icon: Thermometer,
+      accent: 'rose',
+      historyKey: 'inv_temp',
+      warn: warn.invTemp
     },
   ];
 
@@ -626,6 +631,13 @@ export default function App() {
               <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight">
                 Chateau Lake <span className="bg-gradient-to-r from-emerald-300 via-sky-300 to-amber-300 bg-clip-text text-transparent">Solar</span>
               </h1>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-[10px] uppercase tracking-widest font-semibold text-slate-500">
+                <span>All-time</span>
+                <span className="text-amber-300 tabular-nums normal-case tracking-normal">PV {fmtKwh(currentValues['eg4_epvall'])}</span>
+                <span className="text-sky-300 tabular-nums normal-case tracking-normal">Load {fmtKwh(currentValues['eg4_eepsall'])}</span>
+                <span className="text-emerald-300 tabular-nums normal-case tracking-normal">Chg {fmtKwh(currentValues['eg4_echgall'])}</span>
+                <span className="text-rose-300 tabular-nums normal-case tracking-normal">Dis {fmtKwh(currentValues['eg4_edischgall'])}</span>
+              </div>
             </div>
           </div>
 
@@ -918,21 +930,6 @@ export default function App() {
                 icon={Home} label="Home Loads"
                 value={formatWatts(currentValues['eg4_peps'])}
                 chipClass="from-sky-500/30 to-sky-500/5 border-sky-400/25" textClass="text-sky-300"
-              />
-            </div>
-            {/* EG4 -> Grid */}
-            <div className="md:col-start-4 md:row-start-3">
-              <FlowArrow
-                color="#f472b6"
-                animated={(currentValues['eg4_ptogrid'] || 0) > 10}
-                label={formatWatts(currentValues['eg4_ptogrid'])}
-              />
-            </div>
-            <div className="md:col-start-5 md:row-start-3">
-              <FlowNode
-                icon={UtilityPole} label="Grid Export"
-                value={formatWatts(currentValues['eg4_ptogrid'])}
-                chipClass="from-pink-500/30 to-pink-500/5 border-pink-400/25" textClass="text-pink-300"
               />
             </div>
           </div>
