@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  AreaChart, Area, BarChart, Bar, Cell
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  AreaChart, Area
 } from 'recharts';
-import { 
-  Sun, Battery, Zap, Activity, AlertCircle, RefreshCw, 
-  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer
+import {
+  Sun, Battery, Zap, Activity, AlertCircle, RefreshCw,
+  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal
 } from 'lucide-react';
 import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
@@ -102,7 +102,7 @@ export default function App() {
       if (currentRes.data.status === 'success') {
         const values: Record<string, number> = {};
         const results = currentRes.data.data.result;
-        
+
         if (results.length === 0) {
           // If no metrics found with the regex, try to fetch some known ones individually
           console.log('No metrics found with regex, trying individual queries...');
@@ -140,7 +140,7 @@ export default function App() {
       ];
 
       const historyResults = await Promise.all(
-        historyQueries.map(q => 
+        historyQueries.map(q =>
           axios.get('/api/query_range', {
             params: { query: q.query, start, end: now, step }
           })
@@ -202,351 +202,358 @@ export default function App() {
 
   const pCharge = currentValues['eg4_pcharge'] || 0;
   const pDischarge = currentValues['eg4_pdischarge'] || 0;
-  
+
   const batteryFlow = useMemo(() => {
-    if (pCharge > 10) return { label: 'Charging', color: 'text-emerald-400', bg: 'bg-emerald-400/10', icon: ArrowUpRight, value: pCharge };
-    if (pDischarge > 10) return { label: 'Discharging', color: 'text-red-400', bg: 'bg-red-400/10', icon: ArrowDownRight, value: pDischarge };
-    return { label: 'Idle', color: 'text-white/40', bg: 'bg-white/5', icon: Activity, value: 0 };
+    if (pCharge > 10) return { label: 'Charging', color: 'text-emerald-300', glow: 'shadow-emerald-500/30', chip: 'from-emerald-500/25 to-emerald-500/5 border-emerald-400/30', icon: ArrowUpRight, value: pCharge };
+    if (pDischarge > 10) return { label: 'Discharging', color: 'text-rose-300', glow: 'shadow-rose-500/30', chip: 'from-rose-500/25 to-rose-500/5 border-rose-400/30', icon: ArrowDownRight, value: pDischarge };
+    return { label: 'Idle', color: 'text-slate-400', glow: '', chip: 'from-white/10 to-white/5 border-white/10', icon: Activity, value: 0 };
   }, [pCharge, pDischarge]);
 
-  const colorMap: Record<string, string> = {
-    'text-yellow-400': '#facc15',
-    'text-yellow-500': '#eab308',
-    'text-emerald-400': '#34d399',
-    'text-blue-400': '#60a5fa',
-    'text-purple-400': '#c084fc',
-    'text-orange-400': '#fb923c',
-    'text-cyan-400': '#22d3ee',
-    'text-red-400': '#f87171',
-    'text-white/40': '#a3a3a3'
-  };
-
   const stats = [
-    { 
-      label: 'Battery SOC', 
-      value: getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc']) !== undefined ? `${getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc'])?.toFixed(1)}%` : '--%', 
-      icon: Battery, 
-      color: 'text-emerald-400',
-      bg: 'bg-emerald-400/10',
+    {
+      label: 'Battery SOC',
+      value: getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc']) !== undefined ? `${getVal(['eg4_soc_percent', 'eg4_battery_soc', 'eg4_soc'])?.toFixed(1)}%` : '--%',
+      icon: Battery,
+      accent: 'emerald',
       historyKey: 'soc'
     },
-    { 
-      label: 'Battery Flow', 
-      value: batteryFlow.value > 0 ? formatWatts(batteryFlow.value) : 'IDLE', 
-      icon: batteryFlow.icon, 
-      color: batteryFlow.color,
-      bg: batteryFlow.bg,
+    {
+      label: 'Battery Flow',
+      value: batteryFlow.value > 0 ? formatWatts(batteryFlow.value) : 'IDLE',
+      icon: batteryFlow.icon,
+      accent: batteryFlow.value > 0 ? (pCharge > 10 ? 'emerald' : 'rose') : 'slate',
       subLabel: batteryFlow.label,
       historyKey: 'battery_power'
     },
-    { 
-      label: 'PV Power', 
-      value: formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0) || getVal(['eg4_pv_power_watts', 'eg4_pv_watts', 'eg4_solar_power'])), 
-      icon: Sun, 
-      color: 'text-yellow-400',
-      bg: 'bg-yellow-400/10',
+    {
+      label: 'PV Power',
+      value: formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0) || getVal(['eg4_pv_power_watts', 'eg4_pv_watts', 'eg4_solar_power'])),
+      icon: Sun,
+      accent: 'amber',
       historyKey: 'pv_power'
     },
-    { 
-      label: 'Today', 
-      value: (currentValues['eg4_epv1day'] !== undefined || currentValues['eg4_epv2day'] !== undefined) 
-        ? `${((currentValues['eg4_epv1day'] || 0) + (currentValues['eg4_epv2day'] || 0)).toFixed(1)}kWh` 
-        : '--kWh', 
-      icon: Sun, 
-      color: 'text-yellow-500',
-      bg: 'bg-yellow-500/10',
+    {
+      label: 'Today',
+      value: (currentValues['eg4_epv1day'] !== undefined || currentValues['eg4_epv2day'] !== undefined)
+        ? `${((currentValues['eg4_epv1day'] || 0) + (currentValues['eg4_epv2day'] || 0)).toFixed(1)}kWh`
+        : '--kWh',
+      icon: Sun,
+      accent: 'yellow',
       historyKey: 'today_energy',
       subLabel: 'Energy'
     },
-    { 
-      label: 'Load Power', 
-      value: formatWatts(getVal(['eg4_seps', 'eg4_load_power_watts', 'eg4_load_watts'])), 
-      icon: Zap, 
-      color: 'text-blue-400',
-      bg: 'bg-blue-400/10',
+    {
+      label: 'Load Power',
+      value: formatWatts(getVal(['eg4_seps', 'eg4_load_power_watts', 'eg4_load_watts'])),
+      icon: Zap,
+      accent: 'sky',
       historyKey: 'load_power'
     },
-    { 
-      label: 'Battery', 
-      value: getVal(['eg4_vbat']) !== undefined ? `${getVal(['eg4_vbat'])?.toFixed(2)}V` : '--V', 
-      icon: Activity, 
-      color: 'text-purple-400',
-      bg: 'bg-purple-400/10',
+    {
+      label: 'Battery',
+      value: getVal(['eg4_vbat']) !== undefined ? `${getVal(['eg4_vbat'])?.toFixed(2)}V` : '--V',
+      icon: Activity,
+      accent: 'violet',
       historyKey: 'battery_voltage'
     },
-    { 
-      label: 'Cycles', 
-      value: getVal(['eg4_bmscyclecnt']) !== undefined ? `${getVal(['eg4_bmscyclecnt'])}` : '--', 
-      icon: RefreshCw, 
-      color: 'text-orange-400',
-      bg: 'bg-orange-400/10',
+    {
+      label: 'Cycles',
+      value: getVal(['eg4_bmscyclecnt']) !== undefined ? `${getVal(['eg4_bmscyclecnt'])}` : '--',
+      icon: RefreshCw,
+      accent: 'orange',
       historyKey: 'cycles'
     },
-    { 
-      label: 'Cell Delta', 
-      value: (getVal(['eg4_bmsmaxcellvolt']) !== undefined && getVal(['eg4_bmsmincellvolt']) !== undefined) 
-        ? `${((getVal(['eg4_bmsmaxcellvolt'])! - getVal(['eg4_bmsmincellvolt'])!) * 1000).toFixed(1)}mV` 
-        : '--mV', 
-      icon: Gauge, 
-      color: 'text-cyan-400',
-      bg: 'bg-cyan-400/10',
+    {
+      label: 'Cell Delta',
+      value: (getVal(['eg4_bmsmaxcellvolt']) !== undefined && getVal(['eg4_bmsmincellvolt']) !== undefined)
+        ? `${((getVal(['eg4_bmsmaxcellvolt'])! - getVal(['eg4_bmsmincellvolt'])!) * 1000).toFixed(1)}mV`
+        : '--mV',
+      icon: Gauge,
+      accent: 'cyan',
       historyKey: 'cell_delta'
     },
-    { 
-      label: 'Inv Temp', 
-      value: getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp']) !== undefined ? `${getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp'])?.toFixed(1)}°C` : '--°C', 
-      icon: Thermometer, 
-      color: 'text-red-400',
-      bg: 'bg-red-400/10',
+    {
+      label: 'Inv Temp',
+      value: getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp']) !== undefined ? `${getVal(['eg4_tinner', 'eg4_temp_inv', 'eg4_inverter_temp'])?.toFixed(1)}°C` : '--°C',
+      icon: Thermometer,
+      accent: 'rose',
       historyKey: 'inv_temp'
     },
-    { 
-      label: 'Min Cell Temp', 
-      value: getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp']) !== undefined ? `${getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp'])?.toFixed(1)}°C` : '--°C', 
-      icon: Thermometer, 
-      color: 'text-blue-400',
-      bg: 'bg-blue-400/10',
+    {
+      label: 'Min Cell Temp',
+      value: getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp']) !== undefined ? `${getVal(['eg4_bmsmincelltemp', 'eg4_min_cell_temp'])?.toFixed(1)}°C` : '--°C',
+      icon: Thermometer,
+      accent: 'blue',
       historyKey: 'min_cell_temp'
     },
   ];
 
-  return (
-    <div className="min-h-screen bg-[#050505] p-2 md:p-4 font-mono">
-      {/* Header */}
-      <header className="mb-4 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-3">
-        <div className="flex items-center gap-6">
-          <div className="cube-container hidden sm:block">
-            <div className="cube">
-              <div className="cube-face face-front text-yellow-400"><Sun size={26} /></div>
-              <div className="cube-face face-back text-emerald-400"><Battery size={26} /></div>
-              <div className="cube-face face-right text-blue-400"><Zap size={26} /></div>
-              <div className="cube-face face-left text-purple-400"><Activity size={26} /></div>
-              <div className="cube-face face-top text-orange-400"><RefreshCw size={26} /></div>
-              <div className="cube-face face-bottom text-cyan-400"><Gauge size={26} /></div>
-            </div>
-          </div>
-          <div>
-            <div className="flex items-center gap-4 mb-2">
-              <div className="flex items-center gap-2 text-emerald-500">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs uppercase tracking-widest font-bold">System Live</span>
-              </div>
-              <div className={cn("flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] uppercase tracking-widest font-bold border border-white/5 backdrop-blur-sm", batteryFlow.bg, batteryFlow.color)}>
-                <batteryFlow.icon size={10} strokeWidth={3} />
-                <span>{batteryFlow.label}</span>
-              </div>
-            </div>
-            <h1 className="text-3xl md:text-5xl font-display font-bold tracking-tight">
-              Chateau Lake <span className="text-white/30">Solar</span>
-            </h1>
-          </div>
-        </div>
-        
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-4 text-xs text-white/40">
-            <div className="flex items-center gap-1">
-              <Clock size={12} />
-              <span>{lastUpdated.toLocaleTimeString()}</span>
-            </div>
-            <button 
-              onClick={fetchData}
-              className="hover:text-white transition-colors flex items-center gap-1"
-            >
-              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-              <span>Refresh</span>
-            </button>
-          </div>
-          <div className="text-[10px] text-white/20 uppercase tracking-widest">
-            Source: oracle.inetd.com:9090
-          </div>
-        </div>
-      </header>
+  const accentMap: Record<string, { text: string; chip: string; stroke: string; glow: string }> = {
+    emerald: { text: 'text-emerald-300', chip: 'from-emerald-500/30 to-emerald-500/5 border-emerald-400/25', stroke: '#34d399', glow: 'group-hover:shadow-emerald-500/20' },
+    amber: { text: 'text-amber-300', chip: 'from-amber-500/30 to-amber-500/5 border-amber-400/25', stroke: '#fbbf24', glow: 'group-hover:shadow-amber-500/20' },
+    yellow: { text: 'text-yellow-300', chip: 'from-yellow-500/30 to-yellow-500/5 border-yellow-400/25', stroke: '#fde047', glow: 'group-hover:shadow-yellow-500/20' },
+    sky: { text: 'text-sky-300', chip: 'from-sky-500/30 to-sky-500/5 border-sky-400/25', stroke: '#38bdf8', glow: 'group-hover:shadow-sky-500/20' },
+    violet: { text: 'text-violet-300', chip: 'from-violet-500/30 to-violet-500/5 border-violet-400/25', stroke: '#a78bfa', glow: 'group-hover:shadow-violet-500/20' },
+    orange: { text: 'text-orange-300', chip: 'from-orange-500/30 to-orange-500/5 border-orange-400/25', stroke: '#fb923c', glow: 'group-hover:shadow-orange-500/20' },
+    cyan: { text: 'text-cyan-300', chip: 'from-cyan-500/30 to-cyan-500/5 border-cyan-400/25', stroke: '#22d3ee', glow: 'group-hover:shadow-cyan-500/20' },
+    rose: { text: 'text-rose-300', chip: 'from-rose-500/30 to-rose-500/5 border-rose-400/25', stroke: '#fb7185', glow: 'group-hover:shadow-rose-500/20' },
+    blue: { text: 'text-blue-300', chip: 'from-blue-500/30 to-blue-500/5 border-blue-400/25', stroke: '#60a5fa', glow: 'group-hover:shadow-blue-500/20' },
+    slate: { text: 'text-slate-400', chip: 'from-white/10 to-white/5 border-white/10', stroke: '#94a3b8', glow: '' },
+  };
 
-      {error && (
-        <div className="mb-6">
-          <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center justify-between text-red-400">
-            <div className="flex items-center gap-3">
-              <AlertCircle size={20} />
-              <p className="text-sm font-sans">{error}</p>
+  return (
+    <div className="min-h-screen text-white font-sans relative overflow-x-hidden">
+      {/* Ambient background */}
+      <div className="fixed inset-0 -z-10 bg-[#070b14]" />
+      <div className="fixed -top-40 -left-40 -z-10 h-[34rem] w-[34rem] rounded-full bg-emerald-500/10 blur-[120px]" />
+      <div className="fixed top-1/3 -right-40 -z-10 h-[30rem] w-[30rem] rounded-full bg-sky-500/10 blur-[120px]" />
+      <div className="fixed -bottom-40 left-1/3 -z-10 h-[26rem] w-[26rem] rounded-full bg-amber-500/[0.07] blur-[120px]" />
+
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
+        {/* Header */}
+        <header className="mb-6 glass rounded-3xl px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-5">
+            <div className="relative h-14 w-14 shrink-0">
+              <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-amber-400/30 via-emerald-400/20 to-sky-500/30 border border-white/15 backdrop-blur-xl" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Sun size={26} className="text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.6)]" />
+              </div>
             </div>
-            <button 
-              onClick={() => setShowDebug(!showDebug)}
-              className="text-[10px] uppercase tracking-widest font-bold px-3 py-1 border border-red-500/30 rounded hover:bg-red-500/20 transition-colors"
-            >
-              {showDebug ? 'Hide Debug' : 'Show Debug'}
-            </button>
-            <button 
-              onClick={fetchAllMetrics}
-              className="text-[10px] uppercase tracking-widest font-bold px-3 py-1 border border-red-500/30 rounded hover:bg-red-500/20 transition-colors ml-2"
-            >
-              List All Metrics
-            </button>
-            <button 
-              onClick={() => setManualQuery('1+1')}
-              className="text-[10px] uppercase tracking-widest font-bold px-3 py-1 border border-red-500/30 rounded hover:bg-red-500/20 transition-colors ml-2"
-            >
-              Manual Query
-            </button>
+            <div>
+              <div className="flex items-center gap-3 mb-1">
+                <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-semibold text-emerald-300">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                  </span>
+                  System Live
+                </span>
+                <span className={cn("flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border bg-gradient-to-b", batteryFlow.chip, batteryFlow.color)}>
+                  <batteryFlow.icon size={11} strokeWidth={3} />
+                  {batteryFlow.label}
+                </span>
+              </div>
+              <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight">
+                Chateau Lake <span className="bg-gradient-to-r from-emerald-300 via-sky-300 to-amber-300 bg-clip-text text-transparent">Solar</span>
+              </h1>
+            </div>
           </div>
-          {manualQuery && (
-            <div className="mt-2 p-4 bg-black border border-white/10 rounded-lg">
-              <div className="flex gap-2 mb-2">
-                <input 
-                  type="text" 
-                  value={manualQuery} 
-                  onChange={(e) => setManualQuery(e.target.value)}
-                  className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-1 text-xs text-white"
-                  placeholder="Enter Prometheus query..."
-                />
-                <button 
-                  onClick={runManualQuery}
-                  className="bg-emerald-500 text-black text-[10px] font-bold px-4 py-1 rounded hover:bg-emerald-400 transition-colors"
+
+          <div className="flex flex-col items-start md:items-end gap-1.5">
+            <div className="flex items-center gap-4 text-xs text-slate-400">
+              <div className="flex items-center gap-1.5">
+                <Clock size={13} />
+                <span className="tabular-nums">{lastUpdated.toLocaleTimeString()}</span>
+              </div>
+              <button
+                onClick={fetchData}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass hover:bg-white/10 transition-all text-slate-300 hover:text-white"
+              >
+                <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+                <span className="text-[11px] font-semibold uppercase tracking-wider">Refresh</span>
+              </button>
+            </div>
+            <div className="text-[10px] text-slate-500 uppercase tracking-[0.2em]">
+              Source: oracle.inetd.com:9090
+            </div>
+          </div>
+        </header>
+
+        {/* Error / debug panel */}
+        {error && (
+          <div className="mb-6">
+            <div className="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border !border-rose-500/25 bg-rose-500/[0.07]">
+              <div className="flex items-center gap-3 text-rose-300">
+                <AlertCircle size={18} />
+                <p className="text-sm">{error}</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowDebug(!showDebug)}
+                  className="glass-btn text-[10px] uppercase tracking-widest font-bold"
                 >
-                  Run
+                  {showDebug ? 'Hide Debug' : 'Show Debug'}
+                </button>
+                <button
+                  onClick={fetchAllMetrics}
+                  className="glass-btn text-[10px] uppercase tracking-widest font-bold"
+                >
+                  List All Metrics
+                </button>
+                <button
+                  onClick={() => setManualQuery('1+1')}
+                  className="glass-btn text-[10px] uppercase tracking-widest font-bold"
+                >
+                  Manual Query
                 </button>
               </div>
-              {manualResult && (
-                <pre className="text-[10px] text-white/40 leading-tight overflow-auto max-h-40">
-                  {JSON.stringify(manualResult, null, 2)}
-                </pre>
-              )}
             </div>
-          )}
-          {showDebug && lastRawResponse && (
-            <div className="mt-2 p-4 bg-black border border-white/10 rounded-lg overflow-auto max-h-60">
-              <pre className="text-[10px] text-white/40 leading-tight">
-                {JSON.stringify(lastRawResponse, null, 2)}
-              </pre>
-            </div>
-          )}
-          {showAllMetrics && allMetrics.length > 0 && (
-            <div className="mt-2 p-4 bg-black border border-white/10 rounded-lg overflow-auto max-h-60">
-              <h3 className="text-[10px] uppercase tracking-widest font-bold text-white/60 mb-2">Available Metrics:</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
-                {allMetrics.map(m => (
-                  <div key={m} className="text-[9px] text-white/40 font-mono">{m}</div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
-        {stats.map((stat, i) => (
-          <div key={i} className="bg-[#111] border border-white/5 px-4 py-2 rounded-2xl group hover:border-white/20 transition-all flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0 w-[30%]">
-              <div className={cn("p-1.5 rounded-lg shrink-0", stat.bg)}>
-                <stat.icon className={stat.color} size={16} />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <div className="text-white/40 text-[10px] uppercase tracking-widest font-bold truncate">{stat.label}</div>
-                {stat.subLabel && <div className={cn("text-[8px] uppercase font-bold tracking-tighter truncate", stat.color)}>{stat.subLabel}</div>}
-              </div>
-            </div>
-            
-            <div className="h-8 w-[45%] shrink-0 opacity-50 group-hover:opacity-100 transition-opacity">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={historyData}>
-                  <Line 
-                    type="monotone" 
-                    dataKey={stat.historyKey} 
-                    stroke={colorMap[stat.color] || '#ffffff'} 
-                    strokeWidth={2} 
-                    dot={false} 
-                    isAnimationActive={false}
+            {manualQuery && (
+              <div className="mt-2 glass rounded-2xl p-4">
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={manualQuery}
+                    onChange={(e) => setManualQuery(e.target.value)}
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400/50"
+                    placeholder="Enter Prometheus query..."
                   />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-
-            <div className="text-xl font-black tracking-tight whitespace-nowrap w-[25%] text-right truncate">{stat.value}</div>
+                  <button
+                    onClick={runManualQuery}
+                    className="bg-emerald-400 text-black text-[10px] font-bold px-4 py-1.5 rounded-xl hover:bg-emerald-300 transition-colors"
+                  >
+                    Run
+                  </button>
+                </div>
+                {manualResult && (
+                  <pre className="text-[10px] text-slate-400 leading-tight overflow-auto max-h-40">
+                    {JSON.stringify(manualResult, null, 2)}
+                  </pre>
+                )}
+              </div>
+            )}
+            {showDebug && lastRawResponse && (
+              <div className="mt-2 glass rounded-2xl p-4 overflow-auto max-h-60">
+                <pre className="text-[10px] text-slate-400 leading-tight">
+                  {JSON.stringify(lastRawResponse, null, 2)}
+                </pre>
+              </div>
+            )}
+            {showAllMetrics && allMetrics.length > 0 && (
+              <div className="mt-2 glass rounded-2xl p-4 overflow-auto max-h-60">
+                <h3 className="text-[10px] uppercase tracking-widest font-bold text-slate-400 mb-2">Available Metrics:</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+                  {allMetrics.map(m => (
+                    <div key={m} className="text-[9px] text-slate-400 font-mono">{m}</div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        ))}
-      </div>
+        )}
 
-      <div className="grid grid-cols-1 gap-4">
-        {/* Power Flow Chart */}
-        <div className="bg-[#111] border border-white/5 rounded-2xl p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm uppercase tracking-widest font-bold text-white/60 flex items-center gap-2">
-              <Activity size={16} />
-              Power Distribution (1H)
+        {/* Stat cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
+          {stats.map((stat, i) => {
+            const a = accentMap[stat.accent] || accentMap.slate;
+            return (
+              <div
+                key={i}
+                className={cn(
+                  "glass rounded-2xl px-4 py-3.5 group hover:-translate-y-0.5 hover:border-white/20 transition-all duration-300 shadow-lg shadow-black/20",
+                  a.glow
+                )}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className={cn("flex h-8 w-8 items-center justify-center rounded-xl border bg-gradient-to-b", a.chip)}>
+                    <stat.icon size={15} className={a.text} />
+                  </div>
+                  {stat.subLabel && (
+                    <span className={cn("text-[9px] uppercase font-bold tracking-widest", a.text)}>{stat.subLabel}</span>
+                  )}
+                </div>
+                <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-slate-400 truncate">{stat.label}</div>
+                <div className="flex items-end justify-between gap-2">
+                  <div className="text-xl font-black tracking-tight whitespace-nowrap tabular-nums">{stat.value}</div>
+                  <div className="h-8 w-24 shrink-0 opacity-40 group-hover:opacity-90 transition-opacity">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={historyData}>
+                        <Line
+                          type="monotone"
+                          dataKey={stat.historyKey}
+                          stroke={a.stroke}
+                          strokeWidth={2}
+                          dot={false}
+                          isAnimationActive={false}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Power flow chart */}
+        <div className="glass rounded-3xl p-6 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2">
+              <Activity size={16} className="text-sky-300" />
+              Power Distribution
+              <span className="text-slate-500 font-normal normal-case tracking-normal">(3H)</span>
             </h2>
-            <div className="flex gap-4">
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest">
-                <div className="w-2 h-2 rounded-full bg-yellow-400" />
-                <span>PV</span>
-              </div>
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest">
-                <div className="w-2 h-2 rounded-full bg-blue-400" />
-                <span>Load</span>
-              </div>
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest">
-                <div className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Batt</span>
-              </div>
+            <div className="flex gap-2">
+              {[
+                { label: 'PV', dot: 'bg-amber-400' },
+                { label: 'Load', dot: 'bg-sky-400' },
+                { label: 'Batt', dot: 'bg-emerald-400' },
+              ].map(l => (
+                <span key={l.label} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full glass text-[10px] uppercase tracking-widest font-semibold text-slate-300">
+                  <span className={cn("h-1.5 w-1.5 rounded-full", l.dot)} />
+                  {l.label}
+                </span>
+              ))}
             </div>
           </div>
-          
+
           <div className="h-[400px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={historyData}>
                 <defs>
                   <linearGradient id="colorPv" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#facc15" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#facc15" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#fbbf24" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#fbbf24" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="colorLoad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#60a5fa" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#60a5fa" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
-                <XAxis 
-                  dataKey="time" 
-                  tickFormatter={formatTime} 
-                  stroke="#444" 
-                  fontSize={10} 
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                <XAxis
+                  dataKey="time"
+                  tickFormatter={formatTime}
+                  stroke="rgba(255,255,255,0.25)"
+                  fontSize={10}
                   tickLine={false}
                   axisLine={false}
                   minTickGap={30}
                 />
-                <YAxis 
-                  stroke="#444" 
-                  fontSize={10} 
+                <YAxis
+                  stroke="rgba(255,255,255,0.25)"
+                  fontSize={10}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => `${v}W`}
                 />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#111', border: '1px solid #333', borderRadius: '8px', fontSize: '10px' }}
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'rgba(10,14,24,0.9)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', fontSize: '11px', backdropFilter: 'blur(8px)' }}
                   labelFormatter={formatTime}
                   itemStyle={{ fontWeight: 'bold' }}
                 />
-                <Area 
-                  type="stepAfter" 
-                  dataKey="pv_power" 
-                  stroke="#facc15" 
+                <Area
+                  type="stepAfter"
+                  dataKey="pv_power"
+                  stroke="#fbbf24"
                   strokeWidth={2}
-                  fillOpacity={1} 
-                  fill="url(#colorPv)" 
+                  fillOpacity={1}
+                  fill="url(#colorPv)"
                   name="PV Power"
                 />
-                <Area 
-                  type="stepAfter" 
-                  dataKey="load_power" 
-                  stroke="#60a5fa" 
+                <Area
+                  type="stepAfter"
+                  dataKey="load_power"
+                  stroke="#38bdf8"
                   strokeWidth={2}
-                  fillOpacity={1} 
-                  fill="url(#colorLoad)" 
+                  fillOpacity={1}
+                  fill="url(#colorLoad)"
                   name="Load Power"
                 />
-                <Line 
-                  type="stepAfter" 
-                  dataKey="battery_power" 
-                  stroke="#34d399" 
+                <Line
+                  type="stepAfter"
+                  dataKey="battery_power"
+                  stroke="#34d399"
                   strokeWidth={2}
                   dot={false}
                   name="Battery Power"
@@ -555,52 +562,51 @@ export default function App() {
             </ResponsiveContainer>
           </div>
         </div>
-      </div>
 
-      {/* All Metrics Table */}
-      <div className="mt-8 bg-[#111] border border-white/5 rounded-2xl overflow-hidden">
-        <div className="p-6 border-b border-white/5 flex items-center justify-between">
-          <h2 className="text-sm uppercase tracking-widest font-bold text-white/60 flex items-center gap-2">
-            <Activity size={16} />
-            Raw Telemetry
-          </h2>
-          <span className="text-[10px] text-white/20 uppercase tracking-widest">{Object.keys(currentValues).length} Parameters Active</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="bg-white/5 text-white/40 uppercase tracking-widest">
-                <th className="px-6 py-3 font-bold">Metric Name</th>
-                <th className="px-6 py-3 font-bold text-right">Value</th>
-                <th className="px-6 py-3 font-bold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {Object.entries(currentValues).sort().map(([name, val]) => (
-                <tr key={name} className="hover:bg-white/[0.02] transition-colors">
-                  <td className="px-6 py-4 font-mono text-white/60">{name}</td>
-                  <td className="px-6 py-4 text-right font-bold">{val.toLocaleString()}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-2">
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      <span className="text-[10px] uppercase text-white/30">Nominal</span>
-                    </div>
-                  </td>
+        {/* Raw telemetry table */}
+        <div className="glass rounded-3xl overflow-hidden mb-6">
+          <div className="px-6 py-5 border-b border-white/8 flex items-center justify-between">
+            <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2">
+              <Terminal size={16} className="text-emerald-300" />
+              Raw Telemetry
+            </h2>
+            <span className="text-[10px] text-slate-500 uppercase tracking-widest">{Object.keys(currentValues).length} Parameters Active</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-white/[0.04] text-slate-400 uppercase tracking-widest">
+                  <th className="px-6 py-3 font-bold">Metric Name</th>
+                  <th className="px-6 py-3 font-bold text-right">Value</th>
+                  <th className="px-6 py-3 font-bold">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {Object.entries(currentValues).sort().map(([name, val]) => (
+                  <tr key={name} className="hover:bg-white/[0.03] transition-colors">
+                    <td className="px-6 py-3.5 font-mono text-slate-400">{name}</td>
+                    <td className="px-6 py-3.5 text-right font-bold tabular-nums">{val.toLocaleString()}</td>
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-2">
+                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+                        <span className="text-[10px] uppercase text-slate-500">Nominal</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      {/* Footer */}
-      <footer className="mt-12 pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] text-white/20 uppercase tracking-[0.2em]">
-        <div>EG4 Solar Monitoring System v1.0.0</div>
-        <div className="flex gap-8">
-          <span>System ID: {Math.random().toString(36).substring(7).toUpperCase()}</span>
-          <span>Node: context.inetd.com</span>
-        </div>
-      </footer>
+        {/* Footer */}
+        <footer className="pt-6 pb-2 border-t border-white/8 flex flex-col md:flex-row justify-between items-center gap-3 text-[10px] text-slate-500 uppercase tracking-[0.2em]">
+          <div>EG4 Solar Monitoring System v2.0.0</div>
+          <div className="flex gap-8">
+            <span>Node: context.inetd.com</span>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

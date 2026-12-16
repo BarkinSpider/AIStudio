@@ -1,48 +1,53 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Quicksand:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-display: "Quicksand", sans-serif;
+  --font-display: "Outfit", sans-serif;
 }
-
-@keyframes rotateCube {
-  0% { transform: rotateX(0deg) rotateY(0deg); }
-  100% { transform: rotateX(360deg) rotateY(360deg); }
-}
-
-.cube-container {
-  perspective: 1000px;
-}
-
-.cube {
-  width: 52px;
-  height: 52px;
-  position: relative;
-  transform-style: preserve-3d;
-  animation: rotateCube 12s infinite linear;
-}
-
-.cube-face {
-  position: absolute;
-  width: 52px;
-  height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  backdrop-filter: blur(2px);
-}
-
-.face-front  { transform: translateZ(26px); }
-.face-back   { transform: rotateY(180deg) translateZ(26px); }
-.face-right  { transform: rotateY(90deg) translateZ(26px); }
-.face-left   { transform: rotateY(-90deg) translateZ(26px); }
-.face-top    { transform: rotateX(90deg) translateZ(26px); }
-.face-bottom { transform: rotateX(-90deg) translateZ(26px); }
 
 body {
-  @apply bg-[#0a0a0a] text-white font-sans;
+  @apply bg-[#070b14] text-white font-sans antialiased;
+}
+
+/* Glassmorphism surfaces */
+.glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.glass-btn {
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgb(203 213 225);
+  transition: all 0.2s ease;
+}
+
+.glass-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+}
+
+/* Subtle scrollbar for the dark theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
