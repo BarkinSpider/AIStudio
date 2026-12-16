@@ -41,10 +41,10 @@ function apiGet(path: string, params: Record<string, string | number> = {}) {
 }
 
 // Energy-flow diagram building blocks
-function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, details }: {
+function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, details, sublabelClass }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string; value: string; sublabel?: string; chipClass: string; textClass: string;
-  details?: React.ReactNode;
+  details?: React.ReactNode; sublabelClass?: string;
 }) {
   return (
     <div className="glass rounded-2xl px-4 py-3 flex items-center gap-3">
@@ -52,67 +52,58 @@ function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, de
         <Icon size={18} className={textClass} />
       </div>
       <div className="min-w-0">
-        <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-slate-400 truncate">{label}</div>
+        <div className="text-[10px] uppercase tracking-[0.05em] font-semibold text-slate-400 truncate">{label}</div>
         <div className="text-lg font-black tabular-nums whitespace-nowrap">{value}</div>
-        {sublabel && <div className={cn("text-[9px] uppercase font-bold tracking-widest", textClass)}>{sublabel}</div>}
+        {sublabel && <div className={cn("text-[9px] uppercase font-bold tracking-widest", sublabelClass, textClass)}>{sublabel}</div>}
         {details}
       </div>
     </div>
   );
 }
 
-function FlowArrow({ color, animated, reversed, label }: {
-  color: string; animated: boolean; reversed?: boolean; label: string;
+// Consistent flow arrow: every leg uses the same 64px arrow (dashed line +
+// traveling packet + head). `vertical` orients it for the top/bottom legs;
+// `reversed` flips the direction. Horizontal legs rotate to point down on
+// mobile so the stacked layout stays uniform. Wattage lives inside the nodes.
+function FlowArrow({ color, animated, reversed, vertical }: {
+  color: string; animated: boolean; reversed?: boolean; vertical?: boolean;
 }) {
-  return (
+  const line = (
     <>
-      {/* Horizontal (desktop) */}
-      <div className={cn("hidden md:flex flex-col items-center gap-1 w-full py-1", reversed && "scale-x-[-1]")}>
-        <svg viewBox="0 0 100 16" className="w-full h-4">
-          <line
-            x1="2" y1="8" x2="86" y2="8"
-            stroke={color} strokeWidth="2.5" strokeLinecap="round"
-            strokeDasharray={animated ? '7 5' : '0'}
-            className={animated ? 'flow-line' : ''}
-            opacity={animated ? 1 : 0.35}
-          />
-          {animated && (
-            <line
-              x1="2" y1="8" x2="86" y2="8"
-              stroke={color} strokeWidth="4.5" strokeLinecap="round"
-              strokeDasharray="1 23"
-              className="flow-packet"
-              opacity="0.95"
-            />
-          )}
-          <path d="M86 2 L98 8 L86 14 Z" fill={color} opacity={animated ? 1 : 0.35} />
-        </svg>
-        <span className={cn("text-lg font-bold tabular-nums text-slate-300", reversed && "scale-x-[-1]")}>{label}</span>
-      </div>
-      {/* Vertical (mobile) */}
-      <div className="flex md:hidden flex-col items-center gap-0.5 py-1">
-        <svg viewBox="0 0 16 34" className="h-7 w-4">
-          <line
-            x1="8" y1="2" x2="8" y2="24"
-            stroke={color} strokeWidth="2.5" strokeLinecap="round"
-            strokeDasharray={animated ? '6 4' : '0'}
-            className={animated ? 'flow-line' : ''}
-            opacity={animated ? 1 : 0.35}
-          />
-          {animated && (
-            <line
-              x1="8" y1="2" x2="8" y2="24"
-              stroke={color} strokeWidth="4.5" strokeLinecap="round"
-              strokeDasharray="1 23"
-              className="flow-packet"
-              opacity="0.95"
-            />
-          )}
-          <path d="M2 24 L8 33 L14 24 Z" fill={color} opacity={animated ? 1 : 0.35} />
-        </svg>
-        <span className="text-[11px] font-bold tabular-nums text-slate-300">{label}</span>
-      </div>
+      <line
+        x1="2" y1="8" x2="52" y2="8"
+        stroke={color} strokeWidth="2.5" strokeLinecap="round"
+        strokeDasharray={animated ? '7 5' : '0'}
+        className={animated ? 'flow-line' : ''}
+        opacity={animated ? 1 : 0.35}
+      />
+      {animated && (
+        <line
+          x1="2" y1="8" x2="52" y2="8"
+          stroke={color} strokeWidth="4.5" strokeLinecap="round"
+          strokeDasharray="1 23"
+          className="flow-packet"
+          opacity="0.95"
+        />
+      )}
+      <path d="M52 2 L63 8 L52 14 Z" fill={color} opacity={animated ? 1 : 0.35} />
     </>
+  );
+  if (vertical) {
+    return (
+      <div className="flex items-center justify-center py-1">
+        <svg viewBox="0 0 16 64" className={cn("w-4 h-16", reversed && "scale-y-[-1]")}>
+          <g transform="rotate(90 8 8)">{line}</g>
+        </svg>
+      </div>
+    );
+  }
+  return (
+    <div className={cn("flex items-center justify-center py-1 rotate-90 md:rotate-0", reversed && "scale-x-[-1]")}>
+      <svg viewBox="0 0 64 16" className="w-16 h-4">
+        {line}
+      </svg>
+    </div>
   );
 }
 
@@ -155,7 +146,13 @@ function SunPanel({ ppv1, ppv2, dayMax }: { ppv1?: number; ppv2?: number; dayMax
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-amber-200/70 truncate">PV Array</div>
-          <div className="text-lg font-black tabular-nums whitespace-nowrap text-amber-50">{formatWatts(total)}</div>
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <span className="text-lg font-black tabular-nums whitespace-nowrap text-amber-50">{formatWatts(total)}</span>
+            <span className="flex gap-1.5 text-[10px] font-mono tabular-nums text-amber-200/70 whitespace-nowrap">
+              <span>1: {formatWatts(ppv1)}</span>
+              <span>2: {formatWatts(ppv2)}</span>
+            </span>
+          </div>
         </div>
       </div>
       {/* 0-2000W gauge */}
@@ -174,20 +171,10 @@ function SunPanel({ ppv1, ppv2, dayMax }: { ppv1?: number; ppv2?: number; dayMax
           </div>
         </div>
       </div>
-      {/* Per-string breakdown */}
-      <div className="relative mt-2 flex flex-col gap-0.5 border-t border-amber-200/10 pt-1.5 text-[10px] leading-snug">
-        <div className="flex justify-between gap-4">
-          <span className="font-mono text-amber-200/50">ppv1</span>
-          <span className="font-bold tabular-nums text-amber-100/80">{formatWatts(ppv1)}</span>
-        </div>
-        <div className="flex justify-between gap-4">
-          <span className="font-mono text-amber-200/50">ppv2</span>
-          <span className="font-bold tabular-nums text-amber-100/80">{formatWatts(ppv2)}</span>
-        </div>
-        <div className="flex justify-between gap-4">
-          <span className="font-mono text-amber-200/50">today max</span>
-          <span className="font-bold tabular-nums text-amber-100/80">{dayMax !== undefined ? formatWatts(dayMax) : '--'}</span>
-        </div>
+      {/* Today max */}
+      <div className="relative mt-2 flex justify-between gap-4 border-t border-amber-200/10 pt-1.5 text-[10px] leading-snug">
+        <span className="font-mono text-amber-200/50">today max</span>
+        <span className="font-bold tabular-nums text-amber-100/80">{dayMax !== undefined ? formatWatts(dayMax) : '--'}</span>
       </div>
     </div>
   );
@@ -213,7 +200,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
-  const [rangeHours, setRangeHours] = useState<number>(3);
+  const [rangeHours, setRangeHours] = useState<number>(24);
   const [lastScrape, setLastScrape] = useState<number | null>(null);
   const [dailyData, setDailyData] = useState<any[]>([]);
   const [deltaMetric, setDeltaMetric] = useState<'load' | 'pv' | 'charge' | 'discharge'>('load');
@@ -733,7 +720,14 @@ export default function App() {
       value: formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0) || getVal(['eg4_pv_power_watts', 'eg4_pv_watts', 'eg4_solar_power'])),
       icon: Sun,
       accent: 'amber',
-      historyKey: 'pv_power'
+      historyKey: 'pv_power',
+      subLabel: ((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0)) === 0 ? 'Idle' : undefined,
+      detail: (
+        <div className="mt-1 flex gap-2.5 text-[10px] font-mono tabular-nums text-amber-200/60">
+          <span>1: {formatWatts(currentValues['eg4_ppv1'])}</span>
+          <span>2: {formatWatts(currentValues['eg4_ppv2'])}</span>
+        </div>
+      )
     },
     {
       label: 'Today',
@@ -980,6 +974,15 @@ export default function App() {
         )}
 
         {/* Stat cards */}
+        <div className="flex items-center justify-between mb-3 px-1">
+          <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2">
+            <Activity size={16} className="text-sky-300" />
+            Stat Trends
+          </h2>
+          <span className="text-[10px] uppercase tracking-widest font-semibold text-slate-500">
+            Last {rangeHours}h · {rangeHours <= 12 ? '4m' : '16m'} resolution
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
           {stats.map((stat, i) => {
             const a = accentMap[stat.accent] || accentMap.slate;
@@ -1014,9 +1017,15 @@ export default function App() {
                 <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-slate-400 truncate">{stat.label}</div>
                 <div className="flex items-end justify-between gap-2">
                   <div className="text-xl font-black tracking-tight whitespace-nowrap tabular-nums">{stat.value}</div>
-                  <div className="h-8 w-24 shrink-0 opacity-40 group-hover:opacity-90 transition-opacity">
+                  <div className="h-9 w-24 shrink-0 rounded-lg bg-white/[0.04] border border-white/[0.07] p-1 opacity-60 group-hover:opacity-100 transition-opacity">
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={historyData}>
+                      <AreaChart data={historyData} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
+                        <defs>
+                          <linearGradient id={`spark-grad-${i}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={a.stroke} stopOpacity={0.35} />
+                            <stop offset="100%" stopColor={a.stroke} stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
                         <Tooltip
                           cursor={{ stroke: 'rgba(255,255,255,0.25)', strokeWidth: 1 }}
                           content={({ active, payload }) => {
@@ -1035,18 +1044,20 @@ export default function App() {
                             );
                           }}
                         />
-                        <Line
+                        <Area
                           type="monotone"
                           dataKey={stat.historyKey}
                           stroke={a.stroke}
-                          strokeWidth={2}
+                          strokeWidth={1.5}
+                          fill={`url(#spark-grad-${i})`}
                           dot={false}
                           isAnimationActive={false}
                         />
-                      </LineChart>
+                      </AreaChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
+                {stat.detail}
               </div>
             );
           })}
@@ -1058,69 +1069,71 @@ export default function App() {
             <Zap size={16} className="text-amber-300" />
             Energy Flow
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1.3fr_auto_1fr] gap-3 md:gap-4 items-center">
-            {/* PV -> EG4 */}
-            <div className="md:col-start-1 md:row-start-1">
+          {/* Star arrangement: solar top, battery left, EG4 center, house right, generator below battery */}
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1.3fr_auto_1fr] md:grid-rows-[auto_auto_1fr] gap-3 md:gap-4 items-center">
+            {/* Solar (top) */}
+            <div className="md:col-start-3 md:row-start-1">
               <SunPanel ppv1={currentValues['eg4_ppv1']} ppv2={currentValues['eg4_ppv2']} dayMax={todayExtremes?.pvMax} />
             </div>
-            <div className="md:col-start-2 md:row-start-1">
+            <div className="md:col-start-3 md:row-start-2">
               <FlowArrow
+                vertical
                 color="#fbbf24"
                 animated={((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0)) > 10}
-                label={formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0))}
               />
             </div>
-            {/* Battery <-> EG4 */}
-            <div
-              className={cn("md:col-start-1 md:row-start-2 rounded-2xl", (pCharge > 10 || pDischarge > 10) && "glow-pulse")}
-              style={{ '--pulse-color': pCharge > 10 ? 'rgba(52,211,153,0.30)' : 'rgba(251,113,133,0.30)' } as React.CSSProperties}
-            >
-              <FlowNode
-                icon={Battery} label="Battery"
-                value={getVal(['eg4_soc']) !== undefined ? `${getVal(['eg4_soc'])?.toFixed(1)}%` : '--%'}
-                sublabel={batteryFlow.label}
-                chipClass="from-emerald-500/30 to-emerald-500/5 border-emerald-400/25" textClass="text-emerald-300"
-                details={
-                  <div className="flex flex-col gap-0.5 mt-1 text-[10px] font-mono text-slate-400 tabular-nums">
-                    <div className="flex gap-2">
-                      <span>{getVal(['eg4_vbat']) !== undefined ? `${getVal(['eg4_vbat'])?.toFixed(2)} V` : '-- V'}</span>
-                      <span>·</span>
-                      <span>{getVal(['eg4_bmscyclecnt']) !== undefined ? `${getVal(['eg4_bmscyclecnt'])} cycles` : '-- cycles'}</span>
+            {/* Left column: battery (top, level with EG4 top) + generator (bottom, level with EG4 bottom) */}
+            <div className="md:col-start-1 md:row-start-3 h-full flex flex-col justify-between gap-3">
+              <div
+                className={cn("rounded-2xl", (pCharge > 10 || pDischarge > 10) && "glow-pulse")}
+                style={{ '--pulse-color': pCharge > 10 ? 'rgba(52,211,153,0.30)' : 'rgba(251,113,133,0.30)' } as React.CSSProperties}
+              >
+                <FlowNode
+                  icon={Battery} label="EVE Lifepo4 48v 60KW Battery"
+                  value={getVal(['eg4_soc']) !== undefined ? `${getVal(['eg4_soc'])?.toFixed(1)}%` : '--%'}
+                  sublabel={batteryFlow.value > 0 ? `${batteryFlow.label} · ${formatWatts(batteryFlow.value)}` : batteryFlow.label}
+                  sublabelClass="text-xs"
+                  chipClass="from-emerald-500/30 to-emerald-500/5 border-emerald-400/25" textClass="text-emerald-300"
+                  details={
+                    <div className="flex flex-col gap-0.5 mt-1 text-[10px] font-mono text-slate-400 tabular-nums">
+                      <div className="flex gap-2">
+                        <span>{getVal(['eg4_vbat']) !== undefined ? `${getVal(['eg4_vbat'])?.toFixed(2)} V` : '-- V'}</span>
+                        <span>·</span>
+                        <span>{getVal(['eg4_bmscyclecnt']) !== undefined ? `${getVal(['eg4_bmscyclecnt'])} cycles` : '-- cycles'}</span>
+                      </div>
+                      <div className="text-emerald-300/70">
+                        today {todayExtremes ? `${todayExtremes.socMin.toFixed(0)}–${todayExtremes.socMax.toFixed(0)}%` : '--'}
+                      </div>
                     </div>
-                    <div className="text-emerald-300/70">
-                      today {todayExtremes ? `${todayExtremes.socMin.toFixed(0)}–${todayExtremes.socMax.toFixed(0)}%` : '--'}
-                    </div>
-                  </div>
-                }
-              />
-            </div>
-            <div className="md:col-start-2 md:row-start-2">
-              <FlowArrow
-                color={pCharge > 10 ? '#34d399' : pDischarge > 10 ? '#fb7185' : '#64748b'}
-                animated={pCharge > 10 || pDischarge > 10}
-                // Charging: power flows EG4 -> battery (arrow points left).
-                // Discharging: battery -> EG4 (arrow points right, default).
-                reversed={pCharge > 10 && pDischarge <= 10}
-                label={pCharge > 10 ? formatWatts(pCharge) : pDischarge > 10 ? formatWatts(pDischarge) : 'IDLE'}
-              />
-            </div>
-            {/* Generator -> EG4 */}
-            <div className="md:col-start-1 md:row-start-3">
+                  }
+                />
+              </div>
               <FlowNode
-                icon={PlugZap} label="Generator"
+                icon={PlugZap} label="Westinghouse 7500DF Generator"
                 value={formatWatts(currentValues['eg4_prec'])}
                 chipClass="from-violet-500/30 to-violet-500/5 border-violet-400/25" textClass="text-violet-300"
               />
             </div>
-            <div className="md:col-start-2 md:row-start-3">
-              <FlowArrow
-                color="#a78bfa"
-                animated={(currentValues['eg4_prec'] || 0) > 10}
-                label={formatWatts(currentValues['eg4_prec'])}
-              />
+            {/* Arrows: battery <-> EG4 (top), generator -> EG4 (bottom) */}
+            <div className="md:col-start-2 md:row-start-3 h-full flex flex-col items-center justify-between">
+              <div className="mt-12">
+                <FlowArrow
+                  color={pCharge > 10 ? '#34d399' : pDischarge > 10 ? '#fb7185' : '#64748b'}
+                  animated={pCharge > 10 || pDischarge > 10}
+                  // Charging: power flows EG4 -> battery (arrow points left).
+                  // Discharging: battery -> EG4 (arrow points right, default).
+                  reversed={pCharge > 10 && pDischarge <= 10}
+                />
+              </div>
+              <div className="mb-6">
+                <FlowArrow
+                  color="#a78bfa"
+                  animated={(currentValues['eg4_prec'] || 0) > 10}
+                />
+              </div>
             </div>
             {/* EG4 6000XP center */}
-            <div className="md:col-start-3 md:row-start-1 md:row-span-3 md:self-stretch">
+            <div className="md:col-start-3 md:row-start-3">
               <div
                 className="glass rounded-2xl px-5 py-4 h-full flex flex-col items-center justify-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10 glow-pulse-slow"
                 style={{ '--pulse-color': 'rgba(251,191,36,0.16)' } as React.CSSProperties}
@@ -1167,17 +1180,16 @@ export default function App() {
                 </div>
               </div>
             </div>
-            {/* EG4 -> Home */}
-            <div className="md:col-start-4 md:row-start-1">
+            {/* EG4 -> Home (right) */}
+            <div className="md:col-start-4 md:row-start-3">
               <FlowArrow
                 color="#38bdf8"
                 animated={(currentValues['eg4_peps'] || 0) > 10}
-                label={formatWatts(currentValues['eg4_peps'])}
               />
             </div>
-            {/* Home loads — full-height panel with gauge, 6h sparkline and metrics */}
+            {/* Home loads — gauge, 6h sparkline and metrics */}
             <div
-              className={cn("md:col-start-5 md:row-start-1 md:row-span-3 md:self-stretch rounded-2xl", pepsNow > 10 && "glow-pulse")}
+              className={cn("md:col-start-5 md:row-start-3 rounded-2xl", pepsNow > 10 && "glow-pulse")}
               style={{ '--pulse-color': 'rgba(56,189,248,0.28)' } as React.CSSProperties}
             >
               <div className="glass rounded-2xl px-5 py-4 h-full flex flex-col justify-center gap-3 border !border-sky-400/25 shadow-lg shadow-sky-500/10">
