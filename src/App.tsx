@@ -130,7 +130,7 @@ export default function App() {
         { name: 'pv_power', query: 'eg4_ppv1 + eg4_ppv2' },
         { name: 'battery_power', query: 'eg4_pcharge - eg4_pdischarge' },
         { name: 'load_power', query: 'eg4_seps' },
-        { name: 'soc', query: 'eg4_soc_percent' },
+        { name: 'soc', query: 'eg4_soc' },
         { name: 'battery_voltage', query: 'eg4_vbat' },
         { name: 'cycles', query: 'eg4_bmscyclecnt' },
         { name: 'cell_delta', query: '(eg4_bmsmaxcellvolt - eg4_bmsmincellvolt) * 1000' },
@@ -521,11 +521,21 @@ export default function App() {
                   minTickGap={30}
                 />
                 <YAxis
+                  yAxisId="power"
                   stroke="rgba(255,255,255,0.25)"
                   fontSize={10}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => `${v}W`}
+                />
+                <YAxis
+                  yAxisId="soc"
+                  orientation="right"
+                  stroke="rgba(255,255,255,0.25)"
+                  fontSize={10}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `${v}%`}
                 />
                 <Tooltip
                   contentStyle={{ backgroundColor: 'rgba(10,14,24,0.9)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', fontSize: '11px', backdropFilter: 'blur(8px)' }}
@@ -533,6 +543,7 @@ export default function App() {
                   itemStyle={{ fontWeight: 'bold' }}
                 />
                 <Area
+                  yAxisId="power"
                   type="stepAfter"
                   dataKey="pv_power"
                   stroke="#fbbf24"
@@ -542,6 +553,7 @@ export default function App() {
                   name="PV Power"
                 />
                 <Area
+                  yAxisId="power"
                   type="stepAfter"
                   dataKey="load_power"
                   stroke="#38bdf8"
@@ -551,12 +563,23 @@ export default function App() {
                   name="Load Power"
                 />
                 <Line
+                  yAxisId="power"
                   type="stepAfter"
                   dataKey="battery_power"
                   stroke="#34d399"
                   strokeWidth={2}
                   dot={false}
                   name="Battery Power"
+                />
+                <Line
+                  yAxisId="soc"
+                  type="monotone"
+                  dataKey="soc"
+                  stroke="#a78bfa"
+                  strokeWidth={2}
+                  strokeDasharray="6 3"
+                  dot={false}
+                  name="Battery SOC"
                 />
               </AreaChart>
             </ResponsiveContainer>
