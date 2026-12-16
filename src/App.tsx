@@ -724,8 +724,8 @@ export default function App() {
               />
             </div>
             {/* EG4 6000XP center */}
-            <div className="md:col-start-3 md:row-start-1 md:row-span-3">
-              <div className="glass rounded-2xl px-5 py-4 flex flex-col items-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10">
+            <div className="md:col-start-3 md:row-start-1 md:row-span-3 md:self-stretch">
+              <div className="glass rounded-2xl px-5 py-4 h-full flex flex-col items-center justify-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-b from-amber-500/30 to-amber-500/5 border-amber-400/25">
                   <Cpu size={22} className="text-amber-300" />
                 </div>
