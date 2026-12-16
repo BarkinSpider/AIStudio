@@ -6,7 +6,7 @@ import {
 import {
   Sun, Battery, Zap, Activity, AlertCircle, RefreshCw,
   ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu, PlugZap,
-  ChartColumnBig, TrendingUp, Scale
+  ChartColumnBig, TrendingUp, Scale, Cog
 } from 'lucide-react';
 import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
@@ -712,6 +712,10 @@ export default function App() {
   const lossPct = invIn > 0 ? (lossW / invIn) * 100 : 0;
   const lossActive = invIn > 10 && lossW > 0;
 
+  // The inverter counts as "working" whenever power flows through it:
+  // PV or battery in, house load out, or battery charging.
+  const eg4Active = invIn > 10 || pepsNow > 10 || pCharge > 10;
+
   // Sparkline points for the Home panel (last 6h of load), scaled to a 100x28 viewBox.
   const loadSpark = loadTrend.length >= 2 ? (() => {
     const max = Math.max(...loadTrend, 1);
@@ -1246,9 +1250,40 @@ export default function App() {
             {/* EG4 6000XP center */}
             <div className="md:col-start-3 md:row-start-3">
               <div
-                className="glass rounded-2xl px-5 py-4 h-full flex flex-col items-center justify-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10 glow-pulse-slow"
+                className={cn(
+                  "glass relative overflow-hidden rounded-2xl px-5 py-4 h-full flex flex-col items-center justify-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10",
+                  eg4Active ? "glow-pulse" : "glow-pulse-slow"
+                )}
                 style={{ '--pulse-color': 'rgba(251,191,36,0.16)' } as React.CSSProperties}
               >
+                {/* Working cues: pulsing engine glow + rotating cog watermark (behind content) */}
+                {eg4Active && (
+                  <div
+                    className="engine-pulse pointer-events-none absolute inset-0 -z-10"
+                    style={{ background: 'radial-gradient(circle at 50% 28%, rgba(251,191,36,0.14), transparent 62%)' }}
+                  />
+                )}
+                {/* Meshing gear trains in the clear top corners. Adjacent cogs spin
+                    opposite ways; speed scales inversely with size like real gears. */}
+                {[
+                  { size: 56, pos: '-top-3 -right-3', dur: '12s', rev: false, op: 'opacity-[0.13]' },
+                  { size: 38, pos: 'top-[27px] right-[27px]', dur: '8.1s', rev: true, op: 'opacity-[0.11]' },
+                  { size: 26, pos: 'top-[53px] right-[53px]', dur: '5.6s', rev: false, op: 'opacity-[0.09]' },
+                  { size: 40, pos: '-top-2 -left-2', dur: '10s', rev: false, op: 'opacity-[0.11]' },
+                  { size: 28, pos: 'top-[20px] left-[20px]', dur: '7s', rev: true, op: 'opacity-[0.09]' },
+                ].map((g, i) => (
+                  <Cog
+                    key={i}
+                    size={g.size}
+                    strokeWidth={1.25}
+                    className={cn(
+                      'pointer-events-none absolute -z-10 text-amber-300',
+                      g.pos,
+                      eg4Active ? cn(g.rev ? 'gear-spin-rev' : 'gear-spin', g.op) : 'opacity-[0.04]'
+                    )}
+                    style={eg4Active ? { animationDuration: g.dur } : undefined}
+                  />
+                ))}
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-b from-amber-500/30 to-amber-500/5 border-amber-400/25">
                   <Cpu size={22} className="text-amber-300" />
                 </div>

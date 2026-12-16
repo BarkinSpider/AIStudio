@@ -98,6 +98,32 @@ body {
   animation: glowPulse 4.5s ease-in-out infinite;
 }
 
+/* EG4 inverter "working" cues: rotating cog watermark + engine pulse */
+@keyframes gearSpin {
+  to { transform: rotate(360deg); }
+}
+
+.gear-spin {
+  animation: gearSpin 9s linear infinite;
+}
+
+@keyframes gearSpinRev {
+  to { transform: rotate(-360deg); }
+}
+
+.gear-spin-rev {
+  animation: gearSpinRev 9s linear infinite;
+}
+
+@keyframes enginePulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.engine-pulse {
+  animation: enginePulse 2.4s ease-in-out infinite;
+}
+
 /* Spinning logo cube (header) */
 @keyframes rotateCube {
   0% { transform: rotateX(0deg) rotateY(0deg); }
