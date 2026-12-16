@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import {
   Sun, Battery, Zap, Activity, AlertCircle, RefreshCw,
-  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu
+  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu, PlugZap
 } from 'lucide-react';
 import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
@@ -16,13 +16,13 @@ function cn(...inputs: ClassValue[]) {
 }
 
 // Energy-flow diagram building blocks
-function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, info }: {
+function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, details }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string; value: string; sublabel?: string; chipClass: string; textClass: string;
-  info?: React.ReactNode;
+  details?: React.ReactNode;
 }) {
   return (
-    <div className="group/node relative glass rounded-2xl px-4 py-3 flex items-center gap-3">
+    <div className="glass rounded-2xl px-4 py-3 flex items-center gap-3">
       <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl border bg-gradient-to-b shrink-0", chipClass)}>
         <Icon size={18} className={textClass} />
       </div>
@@ -30,14 +30,8 @@ function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass, in
         <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-slate-400 truncate">{label}</div>
         <div className="text-lg font-black tabular-nums whitespace-nowrap">{value}</div>
         {sublabel && <div className={cn("text-[9px] uppercase font-bold tracking-widest", textClass)}>{sublabel}</div>}
+        {details}
       </div>
-      {info && (
-        <div className="pointer-events-none absolute bottom-full left-0 right-0 mb-1 z-50 opacity-0 group-hover/node:opacity-100 transition-opacity duration-150">
-          <div className="bg-[#0e1524] border border-white/15 rounded-xl px-3 py-2 text-[10px] leading-snug text-slate-200 shadow-xl shadow-black/60">
-            {info}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -663,8 +657,8 @@ export default function App() {
                 icon={Sun} label="PV Array"
                 value={formatWatts((currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0))}
                 chipClass="from-amber-500/30 to-amber-500/5 border-amber-400/25" textClass="text-amber-300"
-                info={
-                  <div className="flex flex-col gap-0.5">
+                details={
+                  <div className="flex flex-col gap-0.5 mt-1 text-[10px] leading-snug">
                     <div className="flex justify-between gap-4">
                       <span className="font-mono text-slate-400">ppv1</span>
                       <span className="font-bold tabular-nums">{formatWatts(currentValues['eg4_ppv1'])}</span>
@@ -695,6 +689,13 @@ export default function App() {
                 value={getVal(['eg4_soc']) !== undefined ? `${getVal(['eg4_soc'])?.toFixed(1)}%` : '--%'}
                 sublabel={batteryFlow.label}
                 chipClass="from-emerald-500/30 to-emerald-500/5 border-emerald-400/25" textClass="text-emerald-300"
+                details={
+                  <div className="flex gap-2 mt-1 text-[10px] font-mono text-slate-400 tabular-nums">
+                    <span>{getVal(['eg4_vbat']) !== undefined ? `${getVal(['eg4_vbat'])?.toFixed(2)} V` : '-- V'}</span>
+                    <span>·</span>
+                    <span>{getVal(['eg4_bmscyclecnt']) !== undefined ? `${getVal(['eg4_bmscyclecnt'])} cycles` : '-- cycles'}</span>
+                  </div>
+                }
               />
             </div>
             <div className="md:col-start-2 md:row-start-2">
@@ -707,8 +708,23 @@ export default function App() {
                 label={pCharge > 10 ? formatWatts(pCharge) : pDischarge > 10 ? formatWatts(pDischarge) : 'IDLE'}
               />
             </div>
+            {/* Generator -> EG4 */}
+            <div className="md:col-start-1 md:row-start-3">
+              <FlowNode
+                icon={PlugZap} label="Generator"
+                value={formatWatts(currentValues['eg4_prec'])}
+                chipClass="from-violet-500/30 to-violet-500/5 border-violet-400/25" textClass="text-violet-300"
+              />
+            </div>
+            <div className="md:col-start-2 md:row-start-3">
+              <FlowArrow
+                color="#a78bfa"
+                animated={(currentValues['eg4_prec'] || 0) > 10}
+                label={formatWatts(currentValues['eg4_prec'])}
+              />
+            </div>
             {/* EG4 6000XP center */}
-            <div className="md:col-start-3 md:row-start-1 md:row-span-2">
+            <div className="md:col-start-3 md:row-start-1 md:row-span-3">
               <div className="glass rounded-2xl px-5 py-4 flex flex-col items-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-b from-amber-500/30 to-amber-500/5 border-amber-400/25">
                   <Cpu size={22} className="text-amber-300" />
@@ -719,17 +735,22 @@ export default function App() {
                   <batteryFlow.icon size={11} strokeWidth={3} />
                   {batteryFlow.label}
                 </div>
+                <div className="flex gap-3 mt-1 text-[10px] font-mono text-slate-400 tabular-nums">
+                  <span>{getVal(['eg4_feps']) !== undefined ? `${getVal(['eg4_feps'])?.toFixed(2)} Hz` : '-- Hz'}</span>
+                  <span>·</span>
+                  <span>{getVal(['eg4_tinner']) !== undefined ? `${getVal(['eg4_tinner'])?.toFixed(1)} °C` : '-- °C'}</span>
+                </div>
               </div>
             </div>
             {/* EG4 -> Home */}
-            <div className="md:col-start-4 md:row-start-1 md:row-span-2">
+            <div className="md:col-start-4 md:row-start-1 md:row-span-3">
               <FlowArrow
                 color="#38bdf8"
                 animated={(currentValues['eg4_peps'] || 0) > 10}
                 label={formatWatts(currentValues['eg4_peps'])}
               />
             </div>
-            <div className="md:col-start-5 md:row-start-1 md:row-span-2">
+            <div className="md:col-start-5 md:row-start-1 md:row-span-3">
               <FlowNode
                 icon={Home} label="Home Loads"
                 value={formatWatts(currentValues['eg4_peps'])}
