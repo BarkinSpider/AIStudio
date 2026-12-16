@@ -33,6 +33,15 @@ body {
   color: white;
 }
 
+/* Animated energy-flow arrows */
+@keyframes flowDash {
+  to { stroke-dashoffset: -24; }
+}
+
+.flow-line {
+  animation: flowDash 1.1s linear infinite;
+}
+
 /* Subtle scrollbar for the dark theme */
 ::-webkit-scrollbar {
   width: 8px;

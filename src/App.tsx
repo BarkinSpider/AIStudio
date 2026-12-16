@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import {
   Sun, Battery, Zap, Activity, AlertCircle, RefreshCw,
-  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal
+  ArrowUpRight, ArrowDownRight, Gauge, Clock, Thermometer, Terminal, Home, Cpu
 } from 'lucide-react';
 import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
@@ -13,6 +13,45 @@ import { twMerge } from 'tailwind-merge';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+// Energy-flow diagram building blocks
+function FlowNode({ icon: Icon, label, value, sublabel, chipClass, textClass }: {
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  label: string; value: string; sublabel?: string; chipClass: string; textClass: string;
+}) {
+  return (
+    <div className="glass rounded-2xl px-4 py-3 flex items-center gap-3">
+      <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl border bg-gradient-to-b shrink-0", chipClass)}>
+        <Icon size={18} className={textClass} />
+      </div>
+      <div className="min-w-0">
+        <div className="text-[10px] uppercase tracking-[0.15em] font-semibold text-slate-400 truncate">{label}</div>
+        <div className="text-lg font-black tabular-nums whitespace-nowrap">{value}</div>
+        {sublabel && <div className={cn("text-[9px] uppercase font-bold tracking-widest", textClass)}>{sublabel}</div>}
+      </div>
+    </div>
+  );
+}
+
+function FlowArrow({ color, animated, reversed, label }: {
+  color: string; animated: boolean; reversed?: boolean; label: string;
+}) {
+  return (
+    <div className={cn("flex flex-col items-center gap-1 w-full py-1", reversed && "scale-x-[-1]")}>
+      <svg viewBox="0 0 100 16" className="w-full h-4">
+        <line
+          x1="2" y1="8" x2="86" y2="8"
+          stroke={color} strokeWidth="2.5" strokeLinecap="round"
+          strokeDasharray={animated ? '7 5' : '0'}
+          className={animated ? 'flow-line' : ''}
+          opacity={animated ? 1 : 0.35}
+        />
+        <path d="M86 2 L98 8 L86 14 Z" fill={color} opacity={animated ? 1 : 0.35} />
+      </svg>
+      <span className={cn("text-[10px] font-bold tabular-nums text-slate-300", reversed && "scale-x-[-1]")}>{label}</span>
+    </div>
+  );
 }
 
 // Types for Prometheus data
@@ -601,6 +640,77 @@ export default function App() {
               </div>
             );
           })}
+        </div>
+
+        {/* Energy flow diagram */}
+        <div className="glass rounded-3xl p-6 mb-6">
+          <h2 className="text-sm uppercase tracking-[0.2em] font-bold text-slate-300 flex items-center gap-2 mb-6">
+            <Zap size={16} className="text-amber-300" />
+            Energy Flow
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1.3fr_auto_1fr] gap-3 md:gap-4 items-center">
+            {/* PV -> EG4 */}
+            <div className="md:col-start-1 md:row-start-1">
+              <FlowNode
+                icon={Sun} label="PV Array"
+                value={formatWatts(currentValues['eg4_ppv'] !== undefined ? currentValues['eg4_ppv'] : (currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0) + (currentValues['eg4_ppv3'] || 0))}
+                chipClass="from-amber-500/30 to-amber-500/5 border-amber-400/25" textClass="text-amber-300"
+              />
+            </div>
+            <div className="md:col-start-2 md:row-start-1">
+              <FlowArrow
+                color="#fbbf24"
+                animated={((currentValues['eg4_ppv'] || 0) > 10)}
+                label={formatWatts(currentValues['eg4_ppv'] !== undefined ? currentValues['eg4_ppv'] : (currentValues['eg4_ppv1'] || 0) + (currentValues['eg4_ppv2'] || 0) + (currentValues['eg4_ppv3'] || 0))}
+              />
+            </div>
+            {/* Battery <-> EG4 */}
+            <div className="md:col-start-1 md:row-start-2">
+              <FlowNode
+                icon={Battery} label="Battery"
+                value={getVal(['eg4_soc']) !== undefined ? `${getVal(['eg4_soc'])?.toFixed(1)}%` : '--%'}
+                sublabel={batteryFlow.label}
+                chipClass="from-emerald-500/30 to-emerald-500/5 border-emerald-400/25" textClass="text-emerald-300"
+              />
+            </div>
+            <div className="md:col-start-2 md:row-start-2">
+              <FlowArrow
+                color={pCharge > 10 ? '#34d399' : pDischarge > 10 ? '#fb7185' : '#64748b'}
+                animated={pCharge > 10 || pDischarge > 10}
+                reversed={pDischarge > 10 && pCharge <= 10}
+                label={pCharge > 10 ? formatWatts(pCharge) : pDischarge > 10 ? formatWatts(pDischarge) : 'IDLE'}
+              />
+            </div>
+            {/* EG4 6000XP center */}
+            <div className="md:col-start-3 md:row-start-1 md:row-span-2">
+              <div className="glass rounded-2xl px-5 py-4 flex flex-col items-center text-center gap-1.5 border !border-amber-400/25 shadow-lg shadow-amber-500/10">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-b from-amber-500/30 to-amber-500/5 border-amber-400/25">
+                  <Cpu size={22} className="text-amber-300" />
+                </div>
+                <div className="text-base font-display font-bold tracking-tight">EG4 6000XP</div>
+                <div className="text-[9px] uppercase tracking-[0.2em] text-slate-400">AIO Inverter / Charger</div>
+                <div className={cn("mt-1 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border bg-gradient-to-b", batteryFlow.chip, batteryFlow.color)}>
+                  <batteryFlow.icon size={11} strokeWidth={3} />
+                  {batteryFlow.label}
+                </div>
+              </div>
+            </div>
+            {/* EG4 -> Home */}
+            <div className="md:col-start-4 md:row-start-1 md:row-span-2">
+              <FlowArrow
+                color="#38bdf8"
+                animated={(currentValues['eg4_peps'] || 0) > 10}
+                label={formatWatts(currentValues['eg4_peps'])}
+              />
+            </div>
+            <div className="md:col-start-5 md:row-start-1 md:row-span-2">
+              <FlowNode
+                icon={Home} label="Home Loads"
+                value={formatWatts(currentValues['eg4_peps'])}
+                chipClass="from-sky-500/30 to-sky-500/5 border-sky-400/25" textClass="text-sky-300"
+              />
+            </div>
+          </div>
         </div>
 
         {/* Power flow chart */}
