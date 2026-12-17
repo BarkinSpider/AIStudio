@@ -275,7 +275,7 @@ interface RangeMetricData {
   values: [number, string][];
 }
 
-const REFRESH_INTERVAL = 60000; // 1 minute refresh for 4-minute data updates
+const REFRESH_INTERVAL = 5000; // match the 5 s collector cadence on ironman
 
 export default function App() {
   const [metrics, setMetrics] = useState<string[]>([]);
