@@ -306,6 +306,14 @@ export default function App() {
   const [tracerPvVolts, setTracerPvVolts] = useState<number | undefined>(undefined);
   const [tracerChargeW, setTracerChargeW] = useState<number | undefined>(undefined);
   const [tracerGenEnergy, setTracerGenEnergy] = useState<number | undefined>(undefined);
+  const [metricMeta, setMetricMeta] = useState<Record<string, { unit?: string; desc?: string }>>({});
+
+  // Fetch field descriptions/units once (served by the prom shim from lux-mon)
+  useEffect(() => {
+    axios.get('/api/metadata')
+      .then(res => { if (res.data.status === 'success') setMetricMeta(res.data.data); })
+      .catch(() => {});
+  }, []);
 
   // Fetch metric names starting with eg4
   useEffect(() => {
@@ -1760,7 +1768,11 @@ export default function App() {
                 <div className="divide-y divide-white/5">
                   {items.map(([name, val]) => {
                     const short = name.replace(/^eg4_/, '');
-                    const info = metricInfo(short);
+                    const meta = metricMeta[short];
+                    const info = metricInfo(short)
+                      || (meta?.desc
+                        ? (meta.unit ? `${meta.desc} (${meta.unit})` : meta.desc)
+                        : '');
                     return (
                       <div
                         key={name}
