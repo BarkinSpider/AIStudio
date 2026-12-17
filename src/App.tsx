@@ -1775,7 +1775,7 @@ export default function App() {
         <footer className="pt-6 pb-2 border-t border-white/8 flex flex-col md:flex-row justify-between items-center gap-3 text-[10px] text-slate-500 uppercase tracking-[0.2em]">
           <div>EG4 Solar Monitoring System v2.0.0</div>
           <div className="flex gap-8">
-            <span>Node: context.inetd.com</span>
+            <span>Node: {typeof window !== 'undefined' ? window.location.host : 'local'}</span>
           </div>
         </footer>
       </div>
