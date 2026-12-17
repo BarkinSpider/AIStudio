@@ -991,7 +991,7 @@ export default function App() {
               </button>
             </div>
             <div className="text-[10px] text-slate-500 uppercase tracking-[0.2em]">
-              Source: oracle.inetd.com:9090
+              Source: {typeof window !== 'undefined' ? window.location.host : 'local'}
             </div>
           </div>
         </header>
