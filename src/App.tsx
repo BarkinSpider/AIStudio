@@ -287,6 +287,14 @@ interface RangeMetricData {
 
 const REFRESH_INTERVAL = 5000; // match the 5 s collector cadence on ironman
 
+// History sampling step (seconds) per selected range. The EG4 exporter
+// refreshes ~every 15 s, so sample finely to show more detail (was 240 s /
+// 960 s); each range stays around 360 points for chart performance.
+const historyStepSec = (rangeHours: number): number =>
+  rangeHours <= 3 ? 30 : rangeHours <= 6 ? 60 : rangeHours <= 12 ? 120 : rangeHours <= 24 ? 240 : 480;
+
+const fmtStep = (s: number) => (s >= 60 ? `${s / 60}m` : `${s}s`);
+
 export default function App() {
   const [metrics, setMetrics] = useState<string[]>([]);
   const [currentValues, setCurrentValues] = useState<Record<string, number>>({});
@@ -415,8 +423,8 @@ export default function App() {
       // 2. Fetch history for key metrics (selected range)
       const now = Math.floor(Date.now() / 1000);
       const start = now - rangeHours * 3600;
-      // Coarser steps for long ranges to keep point counts reasonable
-      const step = rangeHours <= 12 ? '240s' : '960s';
+      // Finer sampling for more detail (~360 points per range)
+      const step = `${historyStepSec(rangeHours)}s`;
 
       // Use specific PromQL expressions as requested
       const historyQueries = [
@@ -1112,7 +1120,7 @@ export default function App() {
             Stat Trends
           </h2>
           <span className="text-[10px] uppercase tracking-widest font-semibold text-slate-500">
-            Last {rangeHours}h · {rangeHours <= 12 ? '4m' : '16m'} resolution
+            Last {rangeHours}h · {fmtStep(historyStepSec(rangeHours))} resolution
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
