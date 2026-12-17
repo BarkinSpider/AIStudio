@@ -201,7 +201,7 @@ function SunPanel({ ppv1, ppv2, dayMax }: { ppv1?: number; ppv2?: number; dayMax
 
 // Tracer MPPT solar input: same warm solar aesthetic as SunPanel, fed by the
 // separate AGM_Tracer Prometheus source (www.inetd.com:9090).
-function TracerSolarPanel({ pvWatts, pvVolts }: { pvWatts?: number; pvVolts?: number }) {
+function TracerSolarPanel({ pvWatts, pvVolts, chargeWatts, genEnergyToday }: { pvWatts?: number; pvVolts?: number; chargeWatts?: number; genEnergyToday?: number }) {
   const total = pvWatts || 0;
   const pct = Math.min(100, Math.max(0, (total / 2000) * 100));
   const sunny = total > 10;
@@ -255,10 +255,20 @@ function TracerSolarPanel({ pvWatts, pvVolts }: { pvWatts?: number; pvVolts?: nu
           </div>
         </div>
       </div>
-      {/* MPPT charge status */}
-      <div className="relative mt-2 flex justify-between gap-4 border-t border-amber-200/10 pt-1.5 text-[10px] leading-snug">
-        <span className="font-mono text-amber-200/50">MPPT charge</span>
-        <span className="font-bold tabular-nums text-amber-100/80">{sunny ? 'active' : 'idle'}</span>
+      {/* MPPT charge status + battery charge / generator energy */}
+      <div className="relative mt-2 grid grid-cols-3 gap-2 border-t border-amber-200/10 pt-1.5 text-[10px] leading-snug">
+        <div className="flex flex-col">
+          <span className="font-mono text-amber-200/50">MPPT</span>
+          <span className="font-bold tabular-nums text-amber-100/80">{sunny ? 'active' : 'idle'}</span>
+        </div>
+        <div className="flex flex-col">
+          <span className="font-mono text-amber-200/50">Bat chg</span>
+          <span className="font-bold tabular-nums text-amber-100/80">{chargeWatts !== undefined ? `${chargeWatts.toFixed(0)}W` : '--'}</span>
+        </div>
+        <div className="flex flex-col">
+          <span className="font-mono text-amber-200/50">Gen today</span>
+          <span className="font-bold tabular-nums text-amber-100/80">{genEnergyToday !== undefined ? `${(genEnergyToday / 1000).toFixed(1)}kWh` : '--'}</span>
+        </div>
       </div>
     </div>
   );
@@ -294,6 +304,8 @@ export default function App() {
   // Tracer MPPT solar input (separate Prometheus host)
   const [tracerPv, setTracerPv] = useState<number | undefined>(undefined);
   const [tracerPvVolts, setTracerPvVolts] = useState<number | undefined>(undefined);
+  const [tracerChargeW, setTracerChargeW] = useState<number | undefined>(undefined);
+  const [tracerGenEnergy, setTracerGenEnergy] = useState<number | undefined>(undefined);
 
   // Fetch metric names starting with eg4
   useEffect(() => {
@@ -380,13 +392,17 @@ export default function App() {
         setError(`Prometheus API Error: ${errorMsg}`);
       }
 
-      // 1b. Tracer MPPT solar input (separate Prometheus host: www.inetd.com:9090)
-      const [tpv, tvolts] = await Promise.all([
+      // 1b. Tracer MPPT solar input (served by the ironman prom shim)
+      const [tpv, tvolts, tcharge, tgen] = await Promise.all([
         tracerQuery('AGM_Tracer{mode="pvWatts"}'),
         tracerQuery('AGM_Tracer{mode="pvVolts"}'),
+        tracerQuery('AGM_Tracer{mode="chargeWatts"}'),
+        tracerQuery('AGM_Tracer{mode="genEnergyToday"}'),
       ]);
       setTracerPv(tpv);
       setTracerPvVolts(tvolts);
+      setTracerChargeW(tcharge);
+      setTracerGenEnergy(tgen);
 
       // 2. Fetch history for key metrics (selected range)
       const now = Math.floor(Date.now() / 1000);
@@ -1181,7 +1197,7 @@ export default function App() {
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1.3fr_auto_1fr] md:grid-rows-[auto_auto_1fr] gap-3 md:gap-4 items-center">
             {/* Tracer MPPT solar (top-left), charges the battery below */}
             <div className="md:col-start-1 md:row-start-1">
-              <TracerSolarPanel pvWatts={tracerPv} pvVolts={tracerPvVolts} />
+              <TracerSolarPanel pvWatts={tracerPv} pvVolts={tracerPvVolts} chargeWatts={tracerChargeW} genEnergyToday={tracerGenEnergy} />
             </div>
             <div className="md:col-start-1 md:row-start-2">
               <FlowArrow vertical color="#fbbf24" animated={(tracerPv || 0) > 10} />
