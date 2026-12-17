@@ -22,10 +22,16 @@ The dev server (`server.ts`, Express + Vite middleware) proxies `/api/*` to the 
 
 ## Building a release bundle
 
-The static build bakes the Prometheus URLs in at build time:
+**Production builds use relative API paths** — no env vars. The app calls `/api/query_range`, `/api/query` and `/api/tracer/query` on its own origin, and nginx (`/etc/nginx/snippets/solar-api.conf`, included by the `oracle.inetd.com` server blocks) proxies those to the local Prometheus (`127.0.0.1:9090`; the Tracer MPPT series arrive there via ironman remote-write). This keeps the app working over both http and https — baking in absolute `http://…:9090` URLs causes mixed-content blocks on https pages.
 
 ```
-# PowerShell
+# PowerShell — plain build, relative paths (correct for the oracle.inetd.com deployment)
+npm run build
+```
+
+Only bake in absolute URLs for a standalone deployment with no reverse proxy (and only over http, or the Prometheus host must serve https):
+
+```
 $env:VITE_API_BASE='http://oracle.inetd.com:9090'
 $env:VITE_TRACER_API_BASE='http://www.inetd.com:9090'
 npm run build
@@ -35,10 +41,15 @@ Output lands in `dist/` (`index.html` + `assets/`). A release zip contains `inde
 
 ## Deploy
 
+The live site is served by nginx from `/home/joe/HTML/solar/` (oracle.inetd.com). Copy the built `dist/` contents there:
+
 ```
-curl -L -o solar-dashboard-vX.Y.Z.zip https://github.com/BarkinSpider/ChateauSolar/releases/download/vX.Y.Z/solar-dashboard-vX.Y.Z.zip
-unzip -o solar-dashboard-vX.Y.Z.zip -d /home/joe/OpenClaw/workspace/HTML/SolarSite-v0.4/Lake
+scp dist/index.html oracle:/home/joe/HTML/solar/index.html
+scp dist/assets/index-*.js oracle:/home/joe/HTML/solar/assets/
+ssh oracle 'rm -f /home/joe/HTML/solar/assets/<old-index-*.js> && chmod 644 /home/joe/HTML/solar/index.html /home/joe/HTML/solar/assets/index-*.js'
 ```
+
+Older release zips were unzipped to `/home/joe/OpenClaw/workspace/HTML/SolarSite-v0.4/Lake` (staging copy, not served).
 
 ## Runtime requirements (web server)
 
